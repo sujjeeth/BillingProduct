@@ -1,0 +1,216 @@
+.au-page {
+  min-width: 0;
+}
+.au-strip,
+.au-drawer-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.au-strip {
+  padding: 12px 16px;
+  border-left: 3px solid var(--blue);
+}
+.au-strip > .badge {
+  margin-left: auto;
+}
+.au-strip p,
+.au-section small {
+  color: var(--secondary);
+}
+.au-grid table {
+  width: 100%;
+}
+.au-grid tbody tr {
+  height: 54px;
+  transition: background 0.13s;
+}
+.au-title {
+  text-align: left;
+  display: grid;
+  gap: 3px;
+  white-space: normal;
+}
+.au-title small,
+.au-time {
+  color: var(--secondary);
+}
+.au-grid .table-scroll {
+  overflow-x: auto;
+}
+.au-grid .selected {
+  background: var(--blue-pale);
+}
+.au-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 18px 12px;
+}
+.au-chips button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--line);
+  background: var(--subtle);
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.au-archive {
+  justify-self: start;
+}
+.dialog.au-sheet {
+  width: min(600px, 100vw);
+}
+.au-sheet .actions {
+  flex-wrap: wrap;
+}
+.au-sheet .fee-totals dd {
+  overflow-wrap: anywhere;
+}
+.au-advanced {
+  margin: 16px 0;
+}
+.au-advanced summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.au-advanced[open] > *:not(summary),
+.au-reveal {
+  animation: sa-enter 0.18s var(--ease);
+}
+.au-pair,
+.au-change > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.au-change {
+  margin: 14px 0;
+}
+.au-change h4 {
+  margin: 6px 0;
+}
+.au-change span {
+  padding: 12px;
+  background: var(--red-bg);
+  overflow-wrap: anywhere;
+  border-radius: 7px;
+}
+.au-change span + span {
+  background: var(--green-bg);
+}
+.au-change small {
+  display: block;
+  color: var(--secondary);
+}
+.au-timeline button {
+  text-align: left;
+  font-weight: 600;
+  color: var(--link);
+}
+.au-timeline button[aria-current] {
+  color: var(--ink);
+}
+.sa-form > div > strong + .select-wrap {
+  display: block;
+  margin-top: 6px;
+}
+.au-grid td:nth-child(3) {
+  min-width: 170px;
+}
+.au-sheet .au-drawer-heading {
+  flex-wrap: wrap;
+}
+.au-grid input[type="checkbox"] {
+  accent-color: var(--blue);
+}
+@media (max-width: 650px) {
+  .au-strip {
+    flex-wrap: wrap;
+  }
+  .au-strip > div {
+    flex: 1;
+    min-width: 150px;
+  }
+  .au-strip > .badge {
+    margin-left: 0;
+  }
+  .au-grid table,
+  .au-grid tbody,
+  .au-grid tr {
+    display: block;
+  }
+  .au-grid thead {
+    display: none;
+  }
+  .au-grid tbody tr {
+    height: auto;
+    position: relative;
+    padding: 10px 44px 10px 36px;
+    border-top: 1px solid var(--line);
+  }
+  .au-grid td {
+    display: block;
+    white-space: normal !important;
+    border: 0 !important;
+    padding: 2px !important;
+  }
+  .au-grid td:first-child {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+  }
+  .au-grid td:last-child {
+    position: absolute;
+    right: 8px;
+    top: 8px;
+  }
+  .au-grid .ledger-grid table {
+    min-width: 0;
+  }
+  .au-grid td:nth-child(3) {
+    min-width: 0;
+  }
+  .au-page .sa-tabs {
+    flex-wrap: wrap;
+  }
+  .au-pair,
+  .au-change > div {
+    grid-template-columns: 1fr;
+  }
+  .au-page .page-head {
+    align-items: flex-start;
+  }
+  .au-page .page-head .actions {
+    flex-wrap: wrap;
+  }
+  .au-sheet .dialog-body {
+    padding: 14px;
+  }
+  .au-title small {
+    overflow-wrap: anywhere;
+  }
+  .au-page .pagination {
+    flex-wrap: wrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .au-reveal,
+  .au-advanced * {
+    animation: none !important;
+  }
+}
+
+.au-mobile-order {
+  display: none;
+}
+@media (max-width: 650px) {
+  .au-mobile-order {
+    display: block;
+    padding: 0 12px 10px;
+  }
+}
+
+@supports (interpolate-size: allow-keywords){.au-advanced{interpolate-size:allow-keywords}.au-advanced::details-content{block-size:0;overflow:hidden;transition:block-size .2s var(--ease),content-visibility .2s allow-discrete}.au-advanced[open]::details-content{block-size:auto}}@media(prefers-reduced-motion:reduce){.au-advanced::details-content{transition:none}}

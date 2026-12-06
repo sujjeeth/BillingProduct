@@ -1,0 +1,178 @@
+.receipt-stats .stat {
+  text-align: left;
+}
+.receipt-stats .stat strong {
+  font-variant-numeric: tabular-nums;
+}
+.receipt-tools,
+.receipt-filter-dates,
+.receipt-chips,
+.receipt-original,
+.receipt-state-strip,
+.receipt-id-head,
+.receipt-state-strip > span,
+.receipt-ref,
+.receipt-notice,
+.receipt-message small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.receipt-tools,
+.receipt-filter-dates,
+.receipt-chips {
+  padding-inline: 18px;
+  flex-wrap: wrap;
+}
+.receipt-tools {
+  padding-block: 13px 8px;
+  position: relative;
+}
+.receipt-tools .table-search {
+  max-width: 450px;
+  min-width: min(245px, 100%);
+}
+.receipt-tools .btn {
+  min-height: 36px;
+  font-size: 12px;
+}
+.receipt-filter-dates {
+  padding-bottom: 12px;
+  gap: 16px;
+}
+.receipt-chips {
+  padding-bottom: 10px;
+  animation: ledger-fade 0.16s ease;
+}
+.receipt-register .ledger-grid {
+  max-height: 64vh;
+}
+.receipt-ref {
+  color: var(--link);
+  font-weight: 650;
+  white-space: nowrap;
+}
+.receipt-ref svg {
+  flex: none;
+}
+.receipt-register .ledger-grid .receipt-failure {
+  color: var(--red);
+}
+.receipt-state-strip {
+  padding: 10px 16px;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.receipt-state-strip > span {
+  font-size: 12px;
+  color: var(--secondary);
+}
+.receipt-id-head small {
+  font-size: 11px;
+  color: var(--secondary);
+}
+.receipt-pane {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+  padding: 16px;
+  animation: ledger-fade 0.16s ease;
+}
+.receipt-viewer {
+  background: var(--subtle);
+}
+.receipt-pane .school-paper {
+  min-height: 440px;
+  box-shadow: var(--shadow);
+}
+.receipt-pane .timeline {
+  margin-block: 16px;
+}
+.receipt-footer {
+  border-top: 1px solid var(--line);
+  padding: 12px 16px;
+}
+.receipt-footer .actions {
+  flex-wrap: wrap;
+}
+.receipt-footer small {
+  display: block;
+  font-size: 11px;
+  margin-top: 7px;
+  color: var(--secondary);
+}
+.receipt-original,
+.receipt-notice {
+  flex-wrap: wrap;
+  margin: 10px 0;
+  font-size: 12px;
+}
+.receipt-notice {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+}
+.receipt-message {
+  padding: 15px;
+  border: 1px solid var(--line);
+  background: var(--subtle);
+  border-radius: 8px;
+}
+.receipt-message h3 {
+  font-size: 13px;
+}
+.receipt-message p {
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 8px 0;
+}
+.receipt-message small {
+  color: var(--link);
+}
+.receipt-action-dialog {
+  animation: ledger-confirm-in 0.2s ease;
+}
+.receipt-loading {
+  padding: 24px;
+}
+.receipt-skeleton {
+  height: min(64vh, 590px);
+  width: 100%;
+}
+@media (max-width: 630px) {
+  .receipt-tools,
+  .receipt-filter-dates,
+  .receipt-chips {
+    padding-inline: 10px;
+  }
+  .receipt-tools .table-search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .receipt-viewer {
+    padding: 10px;
+  }
+  .receipt-pane .school-paper {
+    padding: 15px;
+  }
+  .receipt-footer {
+    padding: 10px;
+  }
+  .receipt-footer .btn {
+    font-size: 12px;
+  }
+  .receipt-filter-dates .ledger-dates {
+    flex-wrap: wrap;
+  }
+  .receipt-stats .stat-top {
+    gap: 5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .receipt-pane,
+  .receipt-action-dialog,
+  .receipt-chips {
+    animation: none;
+  }
+}

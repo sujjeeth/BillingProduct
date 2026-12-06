@@ -1,0 +1,329 @@
+.exp-form-sheet:has(.dc-history) {
+  width: min(1080px, 100vw);
+}
+.dc-history .dc-table {
+  min-width: 850px;
+}
+.dc-history .dc-table tr {
+  display: table-row;
+}
+.dc-history .dc-table td::before {
+  content: none;
+}
+.dc-history .dc-table thead {
+  display: table-header-group;
+}
+.dc-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+  animation: dc-enter 170ms ease-out;
+}
+.dc-page .page-head {
+  margin-bottom: 0;
+}
+.dc-page h2 {
+  font-size: 1.04rem;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+.dc-page h3 {
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+.dc-page small,
+.dc-card > p,
+.dc-empty,
+.dc-line small {
+  color: var(--secondary);
+}
+.dc-card,
+.dc-progress,
+.dc-bar {
+  padding: 16px;
+  min-width: 0;
+}
+.dc-card header,
+.dc-bar,
+.dc-progress header,
+.dc-progress header span,
+.dc-links,
+.dc-tabs,
+.dc-date,
+.dc-check,
+.dc-step,
+.dc-line,
+.dc-linkrow,
+.dc-linkrow b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dc-card header,
+.dc-line,
+.dc-linkrow,
+.dc-bar {
+  justify-content: space-between;
+}
+.dc-card header,
+.dc-links,
+.dc-tabs,
+.dc-bar {
+  flex-wrap: wrap;
+}
+.dc-progress header,
+.dc-line,
+.dc-check {
+  font-size: 0.84rem;
+}
+.dc-progress ol {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 13px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+  gap: 12px;
+}
+.dc-progress li {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+}
+.dc-step {
+  border-radius: 50%;
+  background: var(--subtle);
+  border: 1px solid var(--line);
+  width: 28px;
+  height: 28px;
+  flex: none;
+  justify-content: center;
+  font-size: 0.8rem;
+}
+.dc-progress .done .dc-step {
+  background: var(--green-bg);
+  color: var(--green);
+}
+.dc-progress .attention .dc-step {
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+.dc-progress strong,
+.dc-check b,
+.dc-bar strong {
+  font-size: 0.88rem;
+}
+.dc-page small,
+.dc-line small {
+  display: block;
+  font-size: 0.75rem;
+}
+.dc-progress li small:last-child {
+  margin-top: 3px;
+}
+.dc-pair,
+.dc-break {
+  display: grid;
+  grid-template-columns: 1.12fr 1fr;
+  gap: 14px;
+  min-width: 0;
+}
+.dc-break {
+  grid-template-columns: 1fr 1fr;
+  padding: 12px 0;
+}
+.dc-break > div {
+  min-width: 0;
+  padding: 12px;
+  background: var(--subtle);
+  border-radius: 8px;
+}
+.dc-empty {
+  padding: 12px 0;
+  font-size: 0.85rem;
+}
+.dc-line,
+.dc-check,
+.dc-linkrow {
+  border-bottom: 1px solid var(--line);
+  padding: 9px 0;
+  overflow-wrap: anywhere;
+}
+.dc-check:last-child,
+.dc-line:last-child {
+  border: 0;
+}
+.dc-card progress {
+  width: 100%;
+  height: 5px;
+  accent-color: var(--blue);
+  margin: 12px 0 4px;
+}
+.dc-check > div {
+  flex: 1;
+}
+.dc-check svg {
+  flex: none;
+}
+.dc-linkrow {
+  width: 100%;
+  color: var(--link);
+}
+.dc-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.dc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+.dc-table th {
+  font-weight: 550;
+  color: var(--secondary);
+  background: var(--subtle);
+}
+.dc-table td,
+.dc-table th {
+  padding: 10px 8px;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+}
+.dc-table td:first-child,
+.dc-table th:first-child {
+  text-align: left;
+}
+.dc-table tr {
+  transition: background-color 170ms;
+}
+.dc-table tbody tr:hover {
+  background: var(--subtle);
+}
+.dc-table td small {
+  margin-top: 3px;
+}
+.dc-card > p {
+  font-size: 0.8rem;
+  margin: 4px 0 10px;
+}
+.dc-bar {
+  border-left: 3px solid var(--blue);
+}
+.dc-date {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 6px 9px;
+  font-size: 0.84rem;
+}
+.dc-date input {
+  color: var(--ink);
+  min-width: 0;
+}
+.dc-links a,
+.dc-line a,
+.dc-simulator > a {
+  color: var(--link);
+}
+.dc-simulator {
+  max-width: 760px;
+}
+.dc-simulator .dc-card {
+  display: grid;
+  gap: 12px;
+}
+.dc-success {
+  color: var(--green);
+  animation: dc-enter 280ms ease-out;
+}
+.dc-progress .done svg {
+  animation: dc-enter 220ms ease-out;
+}
+.dc-page .stat {
+  transition:
+    border-color 150ms,
+    background-color 150ms;
+}
+.dc-page progress {
+  transition: width 250ms;
+}
+@keyframes dc-enter {
+  from {
+    opacity: 0.1;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 1030px) {
+  .dc-pair {
+    grid-template-columns: 1fr;
+  }
+  .dc-table {
+    min-width: 680px;
+  }
+}
+@media (max-width: 650px) {
+  .dc-progress ol {
+    grid-template-columns: 1fr 1fr;
+  }
+  .dc-page .cb-stats,
+  .dc-break {
+    grid-template-columns: 1fr;
+  }
+  .dc-page .stat {
+    min-height: 0;
+  }
+  .dc-page .dc-table {
+    min-width: 0;
+  }
+  .dc-table thead {
+    display: none;
+  }
+  .dc-table tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-top: 1px solid var(--line);
+    padding: 8px 0;
+  }
+  .dc-table td,
+  .dc-table td:first-child {
+    text-align: left;
+    border: none;
+    padding: 4px;
+  }
+  .dc-table td:nth-child(2)::before {
+    content: "Expected closing";
+  }
+  .dc-table td:nth-child(3)::before {
+    content: "Actual observed";
+  }
+  .dc-table td:nth-child(4)::before {
+    content: "Difference";
+  }
+  .dc-table td::before {
+    display: block;
+    font-size: 0.7rem;
+    color: var(--secondary);
+  }
+  .dc-bar .actions {
+    flex-wrap: wrap;
+  }
+  .dc-card,
+  .dc-progress,
+  .dc-bar {
+    padding: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dc-page,
+  .dc-page *,
+  .dc-success {
+    animation: none !important;
+    transition: none !important;
+  }
+}

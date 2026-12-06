@@ -1,0 +1,164 @@
+:root {
+  --topbar: var(--surface);
+  --link: #1d4ed8;
+  --inverse: #fff;
+  --avatar-bg: #e3edff;
+  --focus: #2563eb;
+  --scrim: #09183059;
+  --chart-assigned: var(--blue);
+  --chart-collected: #0d9488;
+  --hover-line: #a9bfe7;
+  --status-dot: #e85e59;
+  --avatar-ink: var(--link);
+}
+:root[data-theme="dark"] {
+  --bg: #0b1120;
+  --surface: #151f30;
+  --subtle: #1e293b;
+  --nav: #080e19;
+  --topbar: #111827;
+  --ink: #f1f5f9;
+  --secondary: #cbd5e1;
+  --muted: #a1afc3;
+  --line: #293548;
+  --strong-line: #48566c;
+  --blue: #2563eb;
+  --hover-blue: #3b82f6;
+  --link: #93bbff;
+  --blue-pale: #203451;
+  --active-blue: #1e40af;
+  --avatar-bg: #253b5e;
+  --teal: #5ee1cf;
+  --green: #79dfb6;
+  --green-bg: #193c32;
+  --amber: #ffd088;
+  --amber-bg: #3c3020;
+  --red: #ffabb6;
+  --red-bg: #402631;
+  --purple: #cfb8ff;
+  --purple-bg: #342a4c;
+  --track: #35445a;
+  --focus: #93bbff;
+  --scrim: #030812a8;
+  --chart-assigned: #639aff;
+  --chart-collected: #33bda9;
+  --shadow: 0 2px 5px #0000001f;
+  --hover-line: #5e78a1;
+}
+body,
+.sidebar,
+.topbar,
+.panel,
+.dialog,
+.popover,
+.select-wrap select,
+.badge,
+.btn,
+.icon-tile {
+  transition-property: color, background-color, border-color;
+  transition-duration: 160ms;
+}
+.sidebar {
+  transition-property: width, background-color;
+}
+.appearance svg {
+  animation: appearance-in 0.16s ease-out;
+}
+.appearance-menu [role="menuitemradio"] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 8px 10px;
+  border-radius: 5px;
+  outline: 0;
+}
+.appearance-menu [role="menuitemradio"] > span {
+  margin-left: auto;
+  color: var(--link);
+}
+.appearance-menu [data-highlighted] {
+  background: var(--blue-pale);
+  color: var(--link);
+}
+.topbar {
+  background: var(--topbar);
+}
+.text-link,
+.tabs button[aria-pressed="true"],
+.detail-tabs button[aria-pressed="true"],
+.icon-btn:hover,
+.blue,
+.avatar,
+.popover [data-highlighted] {
+  color: var(--link);
+}
+.blue-dot {
+  background: var(--chart-assigned);
+}
+.teal-dot {
+  background: var(--chart-collected);
+}
+*:focus-visible {
+  outline-color: var(--focus);
+}
+@keyframes appearance-in {
+  from {
+    opacity: 0.35;
+    transform: rotate(-12deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media print {
+  html,
+  body,
+  .dialog,
+  .document-row,
+  pre {
+    color-scheme: light !important;
+    background: #fff !important;
+    color: #111827 !important;
+  }
+  .sidebar,
+  .topbar,
+  .scrim,
+  .dialog-head button,
+  .dialog-body button {
+    display: none !important;
+  }
+  .work-area {
+    margin: 0;
+  }
+  .dialog {
+    box-shadow: none;
+    position: static;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+html[data-density="Compact"] tbody td {
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+html[data-reduce="true"] *,
+html[data-reduce="true"] *::after {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* The responsive sidebar changes layout immediately at mobile breakpoints. */
+@media (max-width: 1024px) {
+  .work-area { transition-property: none; }
+}

@@ -1,0 +1,157 @@
+.vp-track {
+  display: flex;
+  height: 12px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--track);
+  margin: 20px 0 13px;
+}
+.vp-track button {
+  transition: width 0.3s;
+}
+.vp-track button + button {
+  border-left: 2px solid var(--surface);
+}
+[data-segment="0"] {
+  background: var(--red);
+}
+[data-segment="1"] {
+  background: var(--amber-chart);
+}
+[data-segment="2"] {
+  background: var(--blue);
+}
+[data-segment="3"] {
+  background: var(--muted);
+}
+.vp-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 21px;
+}
+.vp-legend button {
+  text-align: left;
+  font-size: 12px;
+  color: var(--secondary);
+}
+.vp-legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  margin-right: 5px;
+}
+.vp-legend b,
+.vp-metrics b {
+  display: block;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.vp-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  color: var(--link);
+}
+.vp-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.vp-metrics div {
+  padding: 8px;
+  background: var(--subtle);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.vp-metrics b {
+  font-size: 16px;
+}
+.vp-amount {
+  display: block;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.vp-page .ledger-pop {
+  max-height: 55vh;
+  overflow: auto;
+}
+.vp-page .exp-card > small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.vp-page .ledger-grid td {
+  white-space: nowrap;
+}
+.vp-page .exp-register .ledger-grid td:nth-child(3) {
+  min-width: 0;
+}
+.vp-page .ledger-grid th:has(+ th.amount) {
+  text-align: right;
+}
+@media (max-width: 650px) {
+  .vp-page .ledger-grid table,
+  .vp-page .ledger-grid tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .vp-page .ledger-grid thead {
+    display: none;
+  }
+  .vp-page .ledger-grid tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 10px;
+    gap: 5px;
+    border-top: 1px solid var(--line);
+  }
+  .vp-page .ledger-grid td {
+    height: auto;
+    padding: 2px;
+    border: 0;
+    white-space: normal;
+    text-align: left;
+  }
+  .vp-page .ledger-grid td:first-child {
+    grid-column: span 2;
+  }
+  .vp-page .ledger-grid td:nth-child(6) {
+    grid-column: span 2;
+  }
+  .vp-page .ledger-grid .vp-amount {
+    text-align: left;
+  }
+  .vp-page .ledger-grid td:nth-child(3):before,
+  .vp-page .ledger-grid td:nth-child(4):before,
+  .vp-page .ledger-grid td:nth-child(5):before {
+    display: block;
+    color: var(--secondary);
+    font-size: 11px;
+  }
+  .vp-page table[aria-label="Supplier invoices"] td:nth-child(3):before {
+    content: "Invoice total";
+  }
+  .vp-page table[aria-label="Supplier invoices"] td:nth-child(4):before {
+    content: "Paid";
+  }
+  .vp-page table[aria-label="Supplier invoices"] td:nth-child(5):before,
+  .vp-page table[aria-label="Vendor directory"] td:nth-child(4):before {
+    content: "Outstanding";
+  }
+  .vp-page table[aria-label="Vendor directory"] td:nth-child(5):before {
+    content: "Overdue";
+  }
+  .vp-page .ledger-register {
+    overflow: visible;
+  }
+  .vp-page .vp-legend {
+    gap: 9px 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vp-track button {
+    transition: none;
+  }
+}

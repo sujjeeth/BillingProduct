@@ -1,0 +1,183 @@
+.mg-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.mg-cards .set-card {
+  min-width: 0;
+  transition: border-color 0.15s;
+}
+.mg-cards .set-card:hover {
+  border-color: var(--hover-line);
+}
+.mg-cards svg,
+.mg-authorize header svg {
+  color: var(--link);
+}
+.mg-tablewrap {
+  max-width: 100%;
+  overflow: auto;
+}
+.mg-tablewrap table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 12px;
+}
+.mg-tablewrap :is(th, td) {
+  padding: 9px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.mg-tablewrap label,
+.mg-tablewrap small {
+  display: block;
+}
+.mg-tablewrap input,
+.set-card input[type="checkbox"] {
+  accent-color: var(--blue);
+}
+.mg-authorize {
+  min-height: 100svh;
+  padding: clamp(16px, 5vw, 64px);
+  display: grid;
+  align-items: start;
+  justify-items: center;
+}
+.mg-authorize .panel {
+  width: min(100%, 560px);
+  min-width: 0;
+  animation: mg-in 0.18s ease;
+}
+.mg-authorize h1 {
+  font-size: 25px;
+}
+.mg-authorize small,
+.mg-body {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.mg-authorize input {
+  transition: border-color 0.12s;
+}
+.mg-body {
+  max-height: 42vh;
+  overflow: auto;
+}
+.mg-authorize form {
+  animation: mg-in 0.22s ease;
+}
+@keyframes mg-in {
+  from {
+    opacity: 0.4;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 1000px) {
+  .mg-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mg-authorize *,
+  .mg-cards * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.mg-authorize header {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: center;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.mg-authorize header svg {
+  grid-row: span 2;
+  width: 42px;
+  height: 42px;
+  padding: 8px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--blue) 10%, var(--surface));
+}
+.mg-authorize header h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.mg-authorize h1 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 4px 0;
+}
+.mg-authorize .set-row {
+  padding: 5px 0;
+}
+.mg-authorize .actions {
+  flex-wrap: wrap;
+}
+.mg-authorize input[inputmode="numeric"] {
+  font-variant-numeric: tabular-nums;
+  font-size: 20px;
+  letter-spacing: 0.3em;
+}
+.mg-approved {
+  color: var(--green);
+  animation: mg-in 0.3s ease-out;
+}
+.mg-cards .actions {
+  flex-wrap: wrap;
+}
+.mg-cards .actions a {
+  color: var(--link);
+}
+.mg-tablewrap table th:first-child {
+  min-width: 8rem;
+}
+.set-card:has(.mg-tablewrap) {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.mg-authorize :focus-visible,
+.set-content :focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.dialog.mg-share-dialog {
+  width: min(620px, calc(100% - 24px));
+}
+.mg-share-dialog details {
+  min-width: 0;
+  overflow: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dialog.mg-contact-sheet {
+    animation-duration: 260ms;
+  }
+  .dialog:is(.mg-share-dialog, .mg-review-dialog) {
+    animation: mg-modal 200ms ease-out;
+  }
+  .mg-channel[open] p {
+    animation: mg-in 200ms ease-out;
+  }
+  .scrim:has(+ .mg-share-dialog),
+  .scrim:has(+ .mg-review-dialog) {
+    animation-duration: 200ms;
+  }
+}
+@keyframes mg-modal {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -49%) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}

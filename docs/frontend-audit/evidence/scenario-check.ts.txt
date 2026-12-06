@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import {writeFileSync} from 'node:fs';
+import {years,feeTotals,balance,paid,net,overdueAmount} from '../../../src/lib/finance';
+import {records,saveStudents} from '../../../src/services/workspace';
+import {financialDay,accountBook,recordPayment} from '../../../src/services/collections';
+import {allocate,obligations,financialVersion} from '../../../src/features/collections/model';
+import {report,defaults,cash,daily} from '../../../src/services/reports';
+import {netCollectionForPeriod} from '../../../src/services/ledger';
+import {saveExpense} from '../../../src/services/expenditures';
+import {preview,post} from '../../../src/services/treasury';
+async function run(){
+const year=years[0],date=financialDay(year).date,range={from:date,to:date};
+const s={...records(year)[0],id:'QA-AUDIT-A',admission:'QA-AUDIT-A',name:'Synthetic audit fixture',assigned:6000000,due:date,feeSchedule:[{name:'Annual fees',due:date,amount:6000000}],payments:[],adjustments:[],concession:0,activity:[]};await saveStudents(year,[s]);
+const cur=()=>records(year).find(r=>r.id===s.id)!;
+const shot=()=>{const rows=records(year),student=cur(),b=cash(range),ac=accountBook(rows),d=daily(date).s;return {paid:paid(student),outstanding:balance(student),school:feeTotals(rows).outstanding,grade:feeTotals(rows.filter(x=>x.grade===s.grade)).outstanding,bank:ac.find(x=>x.id==='federal')!.expected,cash:ac.find(x=>x.id==='cash')!.expected,month:netCollectionForPeriod(year,date.slice(0,7)),yearCollection:feeTotals(rows).collected,dayIn:d.received,dayOut:d.paid,externalIn:b.received,externalOut:b.spent,reportOutstanding:report(defaults).classes.reduce((n,c)=>n+c.outstanding,0)}};
+const pay=async(amount:number)=>{const student=cur(),ob=obligations(student);return recordPayment({key:crypto.randomUUID(),year,date,studentId:s.id,version:financialVersion(student),selected:ob.map(x=>x.id),allocations:allocate(ob,amount),entry:{method:'Bank Transfer',amount:String(amount/100),account:'federal',reference:'QA-'+amount,bank:'',chequeDate:'',notes:'',whatsapp:false}})};
+const diff=(a:Record<string,number>,b:Record<string,number>)=>Object.fromEntries(Object.entries(b).map(([k,v])=>[k,v-a[k]]));
+await pay(2000000);const before=shot(),p=await pay(1000000),after=shot(),A=diff(before,after);
+assert.equal(before.outstanding,4000000);assert.equal(after.outstanding,3000000);for(const k of ['school','grade','reportOutstanding'])assert.equal(A[k],-1000000,k);for(const k of ['paid','bank','month','yearCollection','dayIn','externalIn'])assert.equal(A[k],1000000,k);assert(cur().payments.some(x=>x.ref===p.ref));
+const B={gross:6000000,net:net({...s,concession:500000}),collected:paid({...s,concession:500000})};assert.equal(B.net,5500000);assert.equal(B.collected,0);
+saveExpense({description:'Synthetic stationery',category:'cat-3',date,vendor:'Synthetic payee',invoice:'',amount:'8000',method:'Cash',account:'cash',reference:'',chequeDate:'',notes:'',intent:'Payment made'},{key:crypto.randomUUID()});const e=shot(),D=diff(after,e);assert.equal(D.cash,-800000);assert.equal(D.dayOut,800000);assert.equal(D.externalOut,800000);
+const top={date,account:'cash',destination:'',amount:'33000',category:'Donations',payer:'QA',description:'Fixture opening amount',source:'Synthetic fixture',reason:'Setup cash observation',reference:'QA-TOPUP',status:'Settled',method:'Cash'};post(top,false,preview(top,false).version);const transferStart=shot();const f={date,account:'cash',destination:'federal',amount:'20000',reference:'QA-AUDIT-F',status:'Settled',method:'Cash'};post(f,true,preview(f,true).version);const F=diff(transferStart,shot());assert.equal(F.cash,-2000000);assert.equal(F.bank,2000000);assert.equal(F.externalIn,0);assert.equal(F.externalOut,0);
+const rows=records(year);const dates=['2026-04-30','2026-09-30','2026-10-31'];const overdue=dates.map(date=>[date,rows.reduce((n,x)=>n+overdueAmount(x,date),0)]);
+writeFileSync('docs/frontend-audit/evidence/scenarios.json',JSON.stringify({units:'INR paise',A:{before,after,delta:A,receiptAssociated:true},B,D,F,overdue},null,2));}
+run().catch(e=>{console.error(e.message);process.exitCode=1});
+
+
+

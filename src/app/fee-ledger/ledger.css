@@ -1,0 +1,519 @@
+.ledger-page {
+  min-width: 0;
+  animation: ledger-enter 180ms ease-out;
+}
+.ledger-page .page-head {
+  margin-bottom: 18px;
+}
+.ledger-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.ledger-stats .stat {
+  min-height: 106px;
+}
+.ledger-workspace,
+.ledger-register,
+.ledger-aside,
+.ledger-detail-body {
+  min-width: 0;
+}
+.ledger-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(540px, 600px);
+  gap: 14px;
+  align-items: start;
+}
+.ledger-register {
+  container-type: inline-size;
+}
+.ledger-viewbar,
+.ledger-register-title,
+.ledger-toolbar,
+.ledger-period,
+.ledger-transaction-filters {
+  padding-inline: 20px;
+}
+.ledger-viewbar {
+  padding-block: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.ledger-viewbar > small,
+.ledger-period,
+.ledger-dates {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ledger-segment {
+  display: inline-flex;
+  padding: 3px;
+  background: var(--subtle);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.ledger-segment button {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 5px;
+  font-size: 12px;
+  color: var(--secondary);
+}
+.ledger-segment button b {
+  font-weight: 590;
+}
+.ledger-segment button span {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 5px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--line);
+}
+.ledger-segment button[aria-pressed="true"],
+.ledger-link {
+  color: var(--link);
+}
+.ledger-register-title {
+  padding-top: 18px;
+  padding-bottom: 10px;
+}
+.ledger-register-title h2,
+.ledger-sheet h2,
+.ledger-aside h2 {
+  font-size: 18px;
+  letter-spacing: -0.035em;
+}
+.ledger-register-title p,
+.ledger-subhead p,
+.ledger-install small,
+.ledger-record p {
+  color: var(--secondary);
+  font-size: 12px;
+  margin: 4px 0;
+}
+.ledger-tabs {
+  padding: 0 20px;
+}
+.ledger-toolbar {
+  position: relative;
+}
+.ledger-toolbar .table-search {
+  max-width: 342px;
+  min-width: 190px;
+}
+.ledger-toolbar .btn {
+  min-height: 36px;
+  font-size: 12px;
+}
+.ledger-filter-wrap {
+  position: relative;
+}
+.ledger-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 5px);
+  z-index: 9;
+  width: 300px;
+  max-width: calc(100vw - 60px);
+  background: var(--surface);
+  border: 1px solid var(--strong-line);
+  border-radius: 9px;
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+  box-shadow: var(--shadow);
+  animation: ledger-pop 160ms ease-out;
+}
+.ledger-pop h3 {
+  font-size: 14px;
+}
+.ledger-fields,
+.ledger-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.ledger-chips,
+.ledger-transaction-filters,
+.ledger-action-group,
+.ledger-dates,
+.ledger-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ledger-chips {
+  padding: 0 20px 12px;
+}
+.ledger-transaction-filters {
+  padding-bottom: 12px;
+  gap: 12px;
+}
+.ledger-transaction-filters .table-search {
+  max-width: 320px;
+}
+.ledger-dates label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.ledger-dates input {
+  min-width: 0;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--strong-line);
+  border-radius: 5px;
+  padding: 5px;
+  font-size: 12px;
+}
+.ledger-period {
+  padding-block: 9px;
+  gap: 12px 22px;
+  background: var(--subtle);
+  border-top: 1px solid var(--line);
+}
+.ledger-period b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.ledger-table-content {
+  animation: ledger-fade 200ms;
+}
+.ledger-grid {
+  max-height: 65vh;
+}
+.ledger-grid td {
+  transition: background-color 120ms;
+}
+.ledger-grid td,
+.ledger-mini td {
+  font-variant-numeric: tabular-nums;
+}
+.ledger-grid td b {
+  font-weight: 590;
+}
+.ledger-grid :is(td, th) {
+  padding: 10px;
+}
+.ledger-grid th:first-child,
+.ledger-grid td:first-child {
+  padding-left: 16px;
+}
+.ledger-grid tr,
+.ledger-name,
+.ledger-link {
+  cursor: pointer;
+}
+.ledger-grid small,
+.ledger-mini small,
+.ledger-install small {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.ledger-grid .ledger-overdue {
+  color: var(--red);
+}
+.ledger-due {
+  color: var(--ink);
+}
+.ledger-grid input[type="checkbox"] {
+  accent-color: var(--blue);
+  width: 14px;
+  height: 14px;
+  vertical-align: middle;
+}
+.ledger-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+.ledger-name .avatar {
+  width: 27px;
+  height: 27px;
+  font-size: 10px;
+  flex: none;
+}
+.ledger-link {
+  font-weight: 600;
+  text-align: left;
+}
+.ledger-register .pagination {
+  border-radius: 0 0 12px 12px;
+}
+.ledger-sheet {
+  width: min(605px, 100%);
+  animation: ledger-sheet-in 255ms ease-out;
+}
+.ledger-aside {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 88px);
+  position: sticky;
+  top: 76px;
+  animation: ledger-sheet-in 250ms ease-out;
+}
+.ledger-detail-status {
+  padding: 0 18px 8px 72px;
+}
+.ledger-metrics {
+  padding: 6px 18px 15px;
+}
+.ledger-metrics > div {
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  background: var(--subtle);
+  border-radius: 6px;
+}
+.ledger-metrics small {
+  display: block;
+  font-size: 11px;
+  color: var(--secondary);
+}
+.ledger-metrics strong {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.ledger-detail-tabs button {
+  position: relative;
+  flex: 1;
+}
+.ledger-detail-tabs button[aria-pressed="true"] {
+  border-bottom-color: transparent;
+}
+.ledger-detail-tabs button span {
+  position: absolute;
+  bottom: 0;
+  left: 4px;
+  right: 4px;
+  height: 2px;
+  background: var(--link);
+}
+.ledger-detail-body {
+  animation: ledger-fade 165ms;
+  flex: 1;
+  overflow: auto;
+}
+.ledger-detail-body h3 {
+  font-size: 14px;
+}
+.ledger-detail-body .ledger-dates {
+  margin-block: 12px;
+}
+.ledger-mini {
+  max-height: none;
+}
+.ledger-mini th,
+.ledger-mini td {
+  padding: 8px;
+  font-size: 11px;
+}
+.ledger-detail-body .facts {
+  margin: 8px 0;
+}
+.ledger-detail-body .facts dd {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.ledger-install,
+.ledger-record {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  margin: 8px 0;
+}
+.ledger-install summary,
+.ledger-install-heading,
+.ledger-record > div:first-child,
+.ledger-transaction-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.ledger-install summary {
+  cursor: pointer;
+  font-size: 13px;
+}
+.ledger-install summary > div {
+  margin-right: auto;
+}
+.ledger-installdata,
+.ledger-transaction-heading {
+  padding: 10px 0;
+}
+.ledger-installdata h4 {
+  font-size: 12px;
+  margin-top: 10px;
+}
+.ledger-install details[open] .ledger-installdata {
+  animation: ledger-enter 0.18s ease-out;
+}
+.ledger-install details[open] summary svg {
+  transform: rotate(180deg);
+}
+.ledger-record p,
+.ledger-record .text-link {
+  font-size: 12px;
+}
+.ledger-transaction-heading {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 8px;
+}
+.ledger-transaction-heading h2 {
+  font-size: 25px;
+}
+.ledger-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  background: var(--blue-pale);
+  border-radius: 7px;
+  padding: 10px;
+  font-size: 12px;
+  color: var(--secondary);
+}
+.ledger-note svg {
+  flex: none;
+  color: var(--link);
+}
+.ledger-error {
+  font-size: 13px;
+  color: var(--red);
+}
+.ledger-confirm {
+  width: min(535px, calc(100% - 24px));
+  animation: ledger-confirm-in 0.2s ease-out;
+}
+.ledger-action-group .btn {
+  font-size: 12px;
+}
+@keyframes ledger-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes ledger-fade {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes ledger-sheet-in {
+  from {
+    opacity: 0.6;
+    translate: 22px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0;
+  }
+}
+@keyframes ledger-pop {
+  from {
+    opacity: 0.4;
+    scale: 0.98;
+  }
+}
+@keyframes ledger-confirm-in {
+  from {
+    opacity: 0.4;
+    scale: 0.98;
+  }
+}
+@media (max-width: 1000px) {
+  .ledger-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width:710px) {
+  .ledger-viewbar > small {
+    display: none;
+  }
+  .ledger-grid td,
+  .ledger-grid th {
+    padding-inline: 8px;
+  }
+  .ledger-grid .ledger-name .avatar {
+    display: none;
+  }
+  .ledger-filter-wrap {
+    position: static;
+  }
+  .ledger-pop {
+    right: 12px;
+  }
+}
+@media (max-width: 600px) {
+  .ledger-sheet {
+    width: 100%;
+    border-radius: 0;
+  }
+  .ledger-stats {
+    gap: 8px;
+  }
+  .ledger-stats .stat {
+    min-height: 89px;
+    padding: 10px;
+  }
+  .ledger-stats .stat strong {
+    font-size: 18px;
+  }
+  .ledger-stats .stat-top {
+    font-size: 11px;
+  }
+  .ledger-viewbar,
+  .ledger-register-title,
+  .ledger-toolbar,
+  .ledger-transaction-filters,
+  .ledger-period {
+    padding-inline: 11px;
+  }
+  .ledger-toolbar .table-search {
+    max-width: none;
+    flex-basis: 100%;
+  }
+  .ledger-metrics {
+    gap: 6px;
+  }
+  .ledger-page .page-head .actions {
+    flex-wrap: wrap;
+  }
+  .ledger-sheet .detail-head {
+    padding-top: 12px;
+  }
+  .ledger-fields {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ledger-page *,
+  .ledger-page,
+  .ledger-sheet,
+  .ledger-confirm,
+  .ledger-sheet *,
+  .ledger-aside * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

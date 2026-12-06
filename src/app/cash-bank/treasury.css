@@ -1,0 +1,256 @@
+.cb-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  animation: cb-enter 170ms ease-out;
+}
+.cb-page .page-head {
+  margin-bottom: 0;
+}
+.cb-account {
+  display: flex;
+  flex-direction: column;
+}
+.cb-account footer {
+  margin-top: auto;
+}
+.cb-page h2 {
+  font-size: 1.04rem;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+.cb-page h3 {
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+.cb-page small,
+.cb-account dt,
+.cb-form-card p {
+  color: var(--secondary);
+}
+.cb-stats,
+.cb-accounts {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.cb-accounts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.cb-stats .stat strong {
+  font-variant-numeric: tabular-nums;
+}
+.cb-heading,
+.cb-day,
+.cb-account header,
+.cb-account footer,
+.cb-day > div,
+.cb-tools,
+.cb-count,
+.cb-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cb-heading,
+.cb-day,
+.cb-account footer,
+.cb-line {
+  justify-content: space-between;
+}
+.cb-heading {
+  padding: 8px 0 12px;
+  flex-wrap: wrap;
+}
+.cb-day {
+  flex-wrap: wrap;
+  padding: 11px 16px;
+  border-left: 3px solid var(--blue);
+  font-size: 0.83rem;
+}
+.cb-day > div,
+.cb-tools {
+  flex-wrap: wrap;
+}
+.cb-day svg,
+.cb-day a,
+.cb-account button,
+.cb-register a {
+  color: var(--link);
+}
+.cb-account,
+.cb-form-card {
+  padding: 16px;
+  min-width: 0;
+}
+.cb-account {
+  transition:
+    border-color 150ms,
+    background-color 150ms;
+}
+.cb-account:hover {
+  border-color: var(--blue);
+}
+.cb-account header {
+  margin-bottom: 14px;
+}
+.cb-account > strong {
+  display: block;
+  font-size: 1.4rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.cb-account dl {
+  font-size: 0.8rem;
+  margin: 10px 0;
+}
+.cb-account dl > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 3px 0;
+}
+.cb-account footer {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  flex-wrap: wrap;
+}
+.cb-account button,
+.cb-day a {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-weight: 600;
+  font-size: 0.79rem;
+}
+.cb-daily,
+.cb-register {
+  padding: 14px 16px;
+  min-width: 0;
+}
+.cb-daily > div {
+  margin-top: 9px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.cb-daily b,
+.cb-register small,
+.cb-line small {
+  display: block;
+}
+.cb-tools {
+  padding: 8px 0 14px;
+}
+.cb-page input,
+.cb-page select,
+.cb-count input {
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 7px;
+  padding: 7px;
+  color: var(--ink);
+  font-size: 0.82rem;
+}
+.cb-search {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.cb-gain,
+.cb-success {
+  color: var(--green);
+}
+.cb-loss {
+  color: var(--red);
+}
+.cb-form-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  display: grid;
+  gap: 9px;
+}
+.cb-count {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+}
+.cb-count input {
+  width: 100%;
+}
+.cb-line {
+  text-align: left;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  width: 100%;
+}
+.cb-review {
+  white-space: pre-wrap;
+}
+.cb-success {
+  animation: cb-enter 270ms ease-out;
+}
+.cb-form-card .fee-field {
+  animation: cb-enter 200ms ease-out;
+}
+@keyframes cb-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 1050px) {
+  .cb-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cb-account {
+    padding: 12px;
+  }
+}
+@media (max-width: 800px) {
+  .cb-accounts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cb-daily > div {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 520px) {
+  .cb-accounts {
+    grid-template-columns: 1fr;
+  }
+  .cb-day,
+  .cb-register {
+    padding: 12px;
+  }
+  .cb-stats .stat {
+    min-width: 0;
+  }
+  .cb-stats .stat strong {
+    font-size: 1.08rem;
+  }
+  .cb-day > div,
+  .cb-heading .actions {
+    flex-wrap: wrap;
+  }
+  .cb-page .page-head .actions {
+    justify-content: flex-start;
+  }
+  .cb-line {
+    overflow-wrap: anywhere;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cb-page,
+  .cb-success,
+  .cb-form-card .fee-field {
+    animation: none;
+  }
+  .cb-account {
+    transition: none;
+  }
+}

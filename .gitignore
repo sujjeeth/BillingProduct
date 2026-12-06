@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+
+# Next.js build output
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Credentials
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Logs
+*.log
+
+# Generated audit evidence
+docs/frontend-audit/evidence/*.png
+docs/frontend-audit/evidence/*.json
+
+# Testing artifacts
+coverage/
+test-results/
+playwright-report/
+
+# IDE and operating system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

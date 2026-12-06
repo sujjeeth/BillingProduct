@@ -1,0 +1,491 @@
+.exp-page {
+  min-width: 0;
+}
+.exp-page .actions,
+.exp-tools,
+.exp-register .ledger-register-title,
+.exp-detail-header,
+.exp-cat-row,
+.exp-cat-entry,
+.exp-file,
+.exp-highlight,
+.exp-linked a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.exp-page .actions,
+.exp-tools,
+.exp-form-footer {
+  flex-wrap: wrap;
+}
+.exp-page .stat {
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+  font-variant-numeric: tabular-nums;
+}
+.exp-insights {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.exp-card {
+  padding: 16px 18px;
+  min-width: 0;
+}
+.exp-card header,
+.exp-register .ledger-register-title,
+.exp-highlight {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.exp-card h2 {
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+.exp-card header small,
+.exp-highlight small,
+.exp-cat-row small,
+.exp-label,
+.exp-detail-header small,
+.exp-drop small,
+.exp-timeline small,
+.exp-form-footer small {
+  display: block;
+  font-size: 12px;
+  color: var(--secondary);
+}
+.exp-currency {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+.exp-bars {
+  display: grid;
+  align-content: center;
+  gap: 8px;
+  min-height: 122px;
+  padding-top: 10px;
+}
+.exp-bars button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 9px;
+  width: 100%;
+  text-align: left;
+  font-size: 12px;
+  padding: 5px 0;
+  border-radius: 3px;
+}
+.exp-bars b,
+.exp-highlight strong {
+  font-variant-numeric: tabular-nums;
+}
+.exp-bars button:hover,
+.exp-issues button:hover,
+.exp-file:hover {
+  color: var(--link);
+}
+.exp-track {
+  grid-column: 1/-1;
+  display: block;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--track);
+}
+.exp-issues {
+  padding-top: 9px;
+}
+.exp-issues button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 6px 0;
+  text-align: left;
+  font-size: 12px;
+}
+.exp-issues button + button {
+  border-top: 1px solid var(--line);
+}
+.exp-issues .icon-tile {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+}
+.exp-count {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--secondary);
+  background: var(--subtle);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  min-width: 23px;
+  text-align: center;
+}
+.exp-register .ledger-register-title {
+  padding-block: 16px;
+}
+.exp-register .ledger-grid {
+  max-height: 65vh;
+}
+.exp-tools {
+  padding: 12px 18px;
+}
+.exp-tools .table-search {
+  flex: 1;
+  min-width: 190px;
+  max-width: 430px;
+}
+.exp-tools .table-search input {
+  min-width: 0;
+  width: 100%;
+}
+.exp-register .ledger-grid td {
+  height: 52px;
+}
+.exp-register .ledger-grid td:nth-child(3) {
+  max-width: 280px;
+  white-space: normal;
+  min-width: 145px;
+}
+.exp-tabs button {
+  position: relative;
+  white-space: nowrap;
+  flex: none;
+}
+.exp-tabs button[aria-pressed="true"] {
+  border-color: transparent;
+}
+.exp-underline {
+  position: absolute;
+  height: 2px;
+  background: var(--blue);
+  bottom: 0;
+  left: 0;
+  right: 0;
+}
+.exp-linked {
+  margin-top: 14px;
+  padding: 12px 18px;
+  font-size: 12px;
+}
+.exp-linked summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.exp-linked a {
+  padding-top: 8px;
+  color: var(--link);
+}
+.exp-form-sheet {
+  width: min(590px, 100vw);
+}
+.ledger-sheet:has(.exp-detail-header) {
+  width: min(520px, 100vw);
+}
+.exp-form,
+.exp-form section,
+.exp-form .fee-field {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+}
+.exp-form section + section {
+  margin-top: 11px;
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+}
+.exp-form h3,
+.exp-detail-content h3 {
+  font-size: 14px;
+  font-weight: 650;
+  margin: 0 0 4px;
+}
+.exp-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.exp-fields > * {
+  min-width: 0;
+}
+.exp-form .text-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  font-size: 12px;
+}
+.exp-methods {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  border: 0;
+  padding: 0;
+  margin: 2px 0;
+}
+.exp-methods legend {
+  font-size: 12px;
+  color: var(--secondary);
+  padding-bottom: 5px;
+}
+.exp-methods button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 8px 3px;
+  background: var(--surface);
+  font-size: 12px;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s;
+}
+.exp-methods button[aria-pressed="true"] {
+  color: var(--link);
+  background: var(--blue-pale);
+  border-color: var(--blue);
+}
+.exp-methods button svg:nth-of-type(2) {
+  position: absolute;
+  right: 5px;
+  top: 4px;
+}
+.exp-note,
+.exp-request {
+  padding: 10px 12px;
+  background: var(--subtle);
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--secondary);
+}
+.exp-drop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: left;
+  gap: 12px;
+  width: 100%;
+  border: 1px dashed var(--strong-line);
+  border-radius: 8px;
+  background: var(--subtle);
+  padding: 14px;
+  font-size: 13px;
+  color: var(--secondary);
+}
+.exp-bills .emp-document {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 8px;
+}
+.exp-bills .emp-document div {
+  min-width: 0;
+  flex: 1;
+}
+.exp-form-footer > div {
+  margin-right: auto;
+  text-align: left;
+}
+.exp-form-footer b {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+.exp-result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--green-bg);
+  color: var(--green);
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.exp-detail-header {
+  padding: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.exp-detail-header div {
+  flex: 1;
+  min-width: 0;
+}
+.exp-detail-header h2,
+.exp-file,
+.exp-request {
+  overflow-wrap: anywhere;
+}
+.exp-highlight {
+  padding: 14px 18px;
+}
+.exp-highlight strong {
+  font-size: 24px;
+}
+.exp-detail-content {
+  flex: 1;
+  min-height: 0;
+  animation: ledger-pop 0.18s var(--ease);
+}
+.exp-file,
+.exp-cat-row {
+  width: 100%;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  text-align: left;
+}
+.exp-file b {
+  margin-left: auto;
+  color: var(--link);
+}
+.exp-file svg {
+  width: 17px;
+  flex: none;
+}
+.exp-timeline {
+  list-style: none;
+  padding: 0 0 0 12px;
+  margin: 8px;
+}
+.exp-timeline li {
+  position: relative;
+  border-left: 1px solid var(--line);
+  padding: 0 0 18px 16px;
+  font-size: 13px;
+}
+.exp-timeline li:before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 5px;
+  width: 7px;
+  height: 7px;
+  background: var(--blue);
+  border-radius: 50%;
+}
+.exp-cat-row div,
+.exp-cat-entry .fee-field {
+  flex: 1;
+  min-width: 0;
+}
+.exp-cat-entry {
+  align-items: end;
+  flex-wrap: wrap;
+}
+.exp-request {
+  margin-top: 10px;
+}
+.exp-request h4 {
+  margin: 6px 0;
+}
+.exp-doc-modal {
+  width: min(620px, 96vw);
+}
+.exp-paper {
+  padding: 16px;
+  background: var(--subtle);
+  overflow: auto;
+}
+.exp-media {
+  background: white;
+  min-height: 220px;
+  animation: ledger-pop 0.18s;
+}
+.exp-media iframe,
+.exp-media img {
+  width: 100%;
+  height: min(65vh, 630px);
+  object-fit: contain;
+  border: 0;
+}
+@media (max-width: 1050px) {
+  .exp-tools .ledger-pop {
+    right: 0;
+  }
+  .exp-insights {
+    gap: 10px;
+  }
+  .exp-page .page-head {
+    gap: 12px;
+  }
+  .exp-page .actions {
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 780px) {
+  .exp-insights {
+    grid-template-columns: 1fr;
+  }
+  .exp-bars {
+    min-height: 90px;
+  }
+  .exp-card {
+    padding: 14px;
+  }
+  .exp-register .ledger-register-title {
+    flex-wrap: wrap;
+  }
+  .exp-tools {
+    padding: 10px;
+  }
+  .exp-tools .table-search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+@media (max-width: 700px) {
+  .exp-form-sheet,
+  .ledger-sheet:has(.exp-detail-header) {
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+  .exp-fields {
+    grid-template-columns: 1fr;
+  }
+  .exp-form-footer {
+    gap: 5px;
+  }
+  .exp-form-footer .btn {
+    padding-inline: 9px;
+  }
+  .exp-form-footer > div {
+    flex-basis: 100%;
+  }
+  .exp-tabs {
+    overflow-x: auto;
+  }
+  .exp-tools .ledger-filter-wrap {
+    position: static;
+  }
+  .exp-register {
+    position: relative;
+  }
+  .exp-tools .ledger-pop {
+    left: 10px;
+    right: auto;
+    top: auto;
+  }
+  .exp-detail-header h2 {
+    font-size: 17px;
+  }
+  .exp-page .actions {
+    gap: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .exp-page *,
+  .exp-form-sheet *,
+  .exp-detail-content,
+  .exp-doc-modal * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
