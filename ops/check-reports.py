@@ -1,0 +1,49 @@
+"""Reject missing, skipped and internally inconsistent clean Maven reports."""
+from pathlib import Path
+import json
+import xml.etree.ElementTree as ET
+
+required = {
+    "auth.infrastructure.HostedAuthTest": {"rejectsHostedAuthDowngrades"},
+    "shared.persistence.DeploymentTest": {"rejectsUnsafeProductionInputs", "enforcesHostedTrustAndPoolBounds"},
+    "MoneyTest": set("preservesExactPaise rejectsFractionalPaise enforcesDatabasePrecision".split()),
+    "ArchitectureTest": {"modulesHaveNoCycles", "externalDependenciesUsePublicModuleInterfaces", "recognizesEveryApplicationModule"},
+    "FoundationIT": set("""
+        acceptsSignedTokenAndDatabaseRole rejectsMalformedAndMissingTokens rejectsExpiredAndMissingExpiry
+        rejectsPrematureToken rejectsWrongIssuer rejectsWrongAudience rejectsInvalidSubject
+        rejectsUntrustedSignatureAndAlgorithm requiresAccountantMfa deniesUnknownSchoolAndOtherSchoolApi
+        rechecksMembershipSchoolAndUserStatus readsBoundedCatalogAndHidesForeignClass validatesAndRedactsProblems
+        updatesOnceAndAppendsCorrelatedAudit runtimeCannotSelectInsertUpdateDeleteOtherTenant
+        rejectsCrossSchoolCompositeForeignKey missingContextDeniesReadsWritesAndIdentityEnumeration
+        reusedConnectionResetsOnCommitAndRollback enforcesReadOnlyAndRejectsNestedSchoolSwitch
+        runtimeIsRestrictedAndAuditAppendOnly migratesEmptyDatabaseAndValidatesSecondStartup
+        contractCoversApiOperations
+        verifiesLiveOpenApiSchemas exposesOnlyMinimalHealth recoversFromDatabaseOutage
+        refusesUnsafeDatabaseChanges detectsMigrationDrift allowsOnlyConfiguredCorsOrigin
+    """.split()),
+}
+
+for suite, expected in required.items():
+    folder = "failsafe" if suite.endswith("IT") else "surefire"
+    path = Path(f"target/{folder}-reports/TEST-com.schoolbilling.{suite}.xml")
+    report = ET.parse(path).getroot()
+    cases = report.findall("testcase")
+    if report.get("name") != "com.schoolbilling." + suite or any(
+            case.get("classname") != report.get("name") for case in cases):
+        raise SystemExit(f"Wrong suite identity in {path}")
+    names = {case.attrib["name"].removesuffix("()") for case in cases}
+    missing = expected - names
+    if missing:
+        raise SystemExit(f"{suite} missing {sorted(missing)}")
+    print(f"{suite}: {len(cases)} executed")
+
+for path in Path("target").glob("*-reports/TEST-*.xml"):
+    report = ET.parse(path).getroot()
+    if (int(report.attrib["tests"]) != len(report.findall("testcase"))
+            or any(int(report.attrib[key]) for key in ("errors", "failures", "skipped"))
+            or any(report.findall(f"testcase/{tag}") for tag in ("error", "failure", "skipped", "flakyFailure", "flakyError"))):
+        raise SystemExit(f"Incomplete or failing suite in {path}")
+
+bom = json.loads(Path("target/classes/META-INF/sbom/application.cdx.json").read_text(encoding="utf-8"))
+if not any(c["name"] == "spring-security-core" for c in bom["components"]):
+    raise SystemExit("Incomplete dependency inventory")

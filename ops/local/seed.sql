@@ -1,0 +1,25 @@
+BEGIN;
+-- Executed only through the local database container, outside the application.
+DO $$
+BEGIN
+    IF current_database() <> 'schoolbilling_local' OR current_user <> 'bootstrap_local' THEN
+        RAISE EXCEPTION 'Local bootstrap connection required';
+    END IF;
+END $$;
+INSERT INTO finance.schools (id,code,name,status) VALUES ('00000000-0000-4000-8000-000000000101','DEMO-A','Example School A','ACTIVE') ON CONFLICT DO NOTHING;
+INSERT INTO finance.app_users (id,auth_subject,status) VALUES ('00000000-0000-4000-8000-000000000201','00000000-0000-4000-8000-000000000301','ACTIVE') ON CONFLICT DO NOTHING;
+INSERT INTO finance.school_memberships (school_id,user_id,role,status) VALUES ('00000000-0000-4000-8000-000000000101','00000000-0000-4000-8000-000000000201','ACCOUNTANT','ACTIVE') ON CONFLICT DO NOTHING;
+INSERT INTO finance.school_settings (school_id,display_name) VALUES ('00000000-0000-4000-8000-000000000101','Example School A') ON CONFLICT DO NOTHING;
+INSERT INTO finance.classes (id,school_id,name) VALUES ('00000000-0000-4000-8000-000000000401','00000000-0000-4000-8000-000000000101','Class 1') ON CONFLICT DO NOTHING;
+INSERT INTO finance.sections (school_id,class_id,name) VALUES ('00000000-0000-4000-8000-000000000101','00000000-0000-4000-8000-000000000401','Section A') ON CONFLICT DO NOTHING;
+INSERT INTO finance.academic_years (school_id,name,starts_on,ends_on,status) VALUES ('00000000-0000-4000-8000-000000000101','2026-27','2026-04-01','2027-03-31','ACTIVE') ON CONFLICT DO NOTHING;
+INSERT INTO finance.financial_years (school_id,label,starts_on,ends_on,status) VALUES ('00000000-0000-4000-8000-000000000101','2026-27','2026-04-01','2027-03-31','ACTIVE') ON CONFLICT DO NOTHING;
+INSERT INTO finance.schools (id,code,name,status) VALUES ('00000000-0000-4000-8000-000000000102','DEMO-B','Example School B','ACTIVE') ON CONFLICT DO NOTHING;
+INSERT INTO finance.app_users (id,auth_subject,status) VALUES ('00000000-0000-4000-8000-000000000202','00000000-0000-4000-8000-000000000302','ACTIVE') ON CONFLICT DO NOTHING;
+INSERT INTO finance.school_memberships (school_id,user_id,role,status) VALUES ('00000000-0000-4000-8000-000000000102','00000000-0000-4000-8000-000000000202','ACCOUNTANT','ACTIVE') ON CONFLICT DO NOTHING;
+INSERT INTO finance.school_settings (school_id,display_name) VALUES ('00000000-0000-4000-8000-000000000102','Example School B') ON CONFLICT DO NOTHING;
+INSERT INTO finance.classes (id,school_id,name) VALUES ('00000000-0000-4000-8000-000000000402','00000000-0000-4000-8000-000000000102','Class 1') ON CONFLICT DO NOTHING;
+INSERT INTO finance.sections (school_id,class_id,name) VALUES ('00000000-0000-4000-8000-000000000102','00000000-0000-4000-8000-000000000402','Section A') ON CONFLICT DO NOTHING;
+INSERT INTO finance.academic_years (school_id,name,starts_on,ends_on,status) VALUES ('00000000-0000-4000-8000-000000000102','2026-27','2026-04-01','2027-03-31','ACTIVE') ON CONFLICT DO NOTHING;
+INSERT INTO finance.financial_years (school_id,label,starts_on,ends_on,status) VALUES ('00000000-0000-4000-8000-000000000102','2026-27','2026-04-01','2027-03-31','ACTIVE') ON CONFLICT DO NOTHING; 
+COMMIT;

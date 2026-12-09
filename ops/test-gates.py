@@ -1,0 +1,35 @@
+"""Exercise negative paths on copies of clean build evidence."""
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+
+checker = Path(__file__).with_name("check-reports.py").resolve()
+with tempfile.TemporaryDirectory() as directory:
+    root = Path(directory)
+    for source in [*Path("target").glob("*-reports/TEST-*.xml"),
+                   Path("target/classes/META-INF/sbom/application.cdx.json")]:
+        (root / source.parent).mkdir(parents=True, exist_ok=True)
+        shutil.copy(source, root / source)
+    target = root / "target/failsafe-reports/TEST-com.schoolbilling.FoundationIT.xml"
+    original = target.read_bytes()
+    for case in ("complete", "missing", "omitted", "skipped", "inconsistent", "failure", "error", "missing inventory"):
+        tree = ET.fromstring(original)
+        if case == "omitted":
+            tree.remove(tree.find("testcase"))
+            tree.set("tests", str(len(tree.findall("testcase"))))
+        elif case in ("skipped", "failure", "error"):
+            ET.SubElement(tree.find("testcase"), case)
+        elif case == "inconsistent":
+            tree.set("tests", "0")
+        elif case == "missing inventory":
+            (root / "target/classes/META-INF/sbom/application.cdx.json").unlink()
+        target.write_bytes(ET.tostring(tree))
+        if case == "missing":
+            target.unlink()
+        result = subprocess.run([sys.executable, checker], cwd=root, capture_output=True)
+        if (result.returncode == 0) != (case == "complete"):
+            raise SystemExit(f"Unexpected evidence gate result for {case}")
+        print("PASS", case)

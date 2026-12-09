@@ -1,0 +1,23 @@
+name: schoolbilling-stage1
+services:
+  db:
+    image: postgres:17@sha256:b60e90042aa6b8dbecd58e224b3e36114dbf8ad754465264c2476ad58a86e45c
+    environment:
+      POSTGRES_DB: schoolbilling_local
+      POSTGRES_USER: bootstrap_local
+      POSTGRES_PASSWORD: ${LOCAL_BOOTSTRAP_PASSWORD:?set local bootstrap password}
+      FINANCE_RUNTIME_PASSWORD: ${DB_PASSWORD:?set local runtime password}
+      FINANCE_MIGRATION_PASSWORD: ${LOCAL_MIGRATION_PASSWORD:?set local migration password}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - stage1_pg:/var/lib/postgresql/data
+      - ./ops/local/01-roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
+      - ./ops/local/seed.sql:/opt/local/seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bootstrap_local -d schoolbilling_local"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  stage1_pg: {}

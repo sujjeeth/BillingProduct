@@ -1,0 +1,19 @@
+# Architecture decision records
+
+Finalization adds stable promotion mappings, immutable preview/run items and a group concession source. Commercial plan subscriptions move to the deferred catalog. Historical evidence and conditional integration controls retain their own lifecycles. See the [table necessity review](catalog-review.md).
+
+All decisions are accepted for design unless a verification or owner gate is identified. They apply to future changes from V1.
+
+| ADR | Decision and reason | Consequence / revisit condition |
+|---|---|---|
+| 01. School isolation | Use one private PostgreSQL database per environment. Tenant UUID, composite references, FORCE RLS and explicit per-transaction settings match V1 | Scoped role/query tests accompany every module. Break-glass admin and arbitrary server compromise remain privileged risks |
+| 02. Financial authority | Use exact INR journal lines and typed operational source links. Write source, journal, allocation, audit, approval application and outbox together | An approved close, external statement or generated PDF never independently posts. New accounting treatments require accountant-approved mapping |
+| 03. Concurrency | Serialize posting through a per-school committed watermark and immutable period/day revision. Consistent lock ordering protects multi-row sums | One hot school may contend at peak. Measure the 20-school scenario before introducing finer write serialization |
+| 04. Temporal history | Activate immutable fee and payroll configurations, record subsequent changes as corrections with explicit deltas | More rows, reproducible reports and reliable recovery. Freeze operational inputs and private artifact versions at a report cutoff |
+| 05. Independent approval | Bind verifier to trusted signatory identity, destination, request version and chosen decision. Record application separately | An accountant cannot be their own correspondent. Contact recovery, exceptional reopen and high-risk operations need independently verified authority |
+| 06. Consolidation of baseline catalog | Use typed categories for three category families, one day_statements parent for opening/closing and typed recipient/delivery records for email/WhatsApp. Direct FKs to private documents carry purpose-specific association | Validate kind, immutable version and recipient purpose in each command; add a typed association when a new consumer requires multiple documents. Existing V1 table names and contracts are preserved |
+| 07. Bank feed | Store bank-reported observations with consent, revisions and provenance. Confirm matches against book legs | Manual reconciliation works before provider onboarding. Confirm external eligibility, entitlement and retention before enabling integration |
+| 08. Reliable background effects | Commit outbox first. Require receiver-side submission deduplication and an independent effect key; UNKNOWN blocks blind retry | DurableFlow internals stay outside business migrations. The integration workstream must resolve DF-01–DF-12, license, version, CI and crash behavior |
+| 09. Retention and recovery | Assign retention classes, separate personal fields and preserve independent object backups and audit copies | Business owner and advisers set applicable schedules. Restore drills must reconcile private documents, postings and external effects under disabled egress |
+| 10. Financial defaults | Default to April–March fiscal years, obligation-based accrual, posted-day locks, no unapplied overpayment and one approved closing per revision | Owner/accountant approve accounting treatment and school-specific fiscal/calendar exceptions before financial activation |
+| 11. Schema evolution | Leave V1 immutable. Add a typed owner and a migration gate for each new command, grant and RLS policy | Existing V1 integration tests serve as compatibility controls. Restore a V1 snapshot in staging and exercise old/new clients before release |

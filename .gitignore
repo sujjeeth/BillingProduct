@@ -1,0 +1,116 @@
+# ==========================================
+# MAVEN BUILD OUTPUT
+# ==========================================
+target/
+*.class
+*.jar
+*.war
+*.ear
+!.mvn/wrapper/maven-wrapper.jar
+
+# ==========================================
+# ENVIRONMENT VARIABLES
+# ==========================================
+.env
+.env.*
+!.env.example
+!.env.template
+
+# ==========================================
+# SENSITIVE CONFIGURATION
+# ==========================================
+application-local.properties
+application-local.yml
+application-local.yaml
+application-secrets.*
+application-private.*
+secrets/
+credentials/
+
+# ==========================================
+# CERTIFICATES AND PRIVATE KEYS
+# ==========================================
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# ==========================================
+# DATABASE FILES AND BACKUPS
+# ==========================================
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.backup
+*.bak
+backups/
+pgdata/
+postgres-data/
+
+# ==========================================
+# LOGS
+# ==========================================
+*.log
+logs/
+*.pid
+hs_err_pid*
+replay_pid*
+
+# ==========================================
+# GENERATED REPORTS AND SCAN RESULTS
+# ==========================================
+reports/
+coverage/
+test-results/
+surefire-reports/
+failsafe-reports/
+scan-results/
+
+# ==========================================
+# TEMPORARY FILES
+# ==========================================
+tmp/
+temp/
+*.tmp
+*.swp
+
+# ==========================================
+# INTELLIJ IDEA
+# ==========================================
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# ==========================================
+# VS CODE
+# ==========================================
+.vscode/
+
+# ==========================================
+# ECLIPSE / SPRING TOOL SUITE
+# ==========================================
+.classpath
+.project
+.settings/
+.factorypath
+.springBeans
+.sts4-cache/
+
+# ==========================================
+# OPERATING SYSTEM
+# ==========================================
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ==========================================
+# LOCAL DOCUMENT STORAGE
+# ==========================================
+uploads/
+storage/
+generated-receipts/
+generated-reports/

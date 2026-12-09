@@ -1,0 +1,407 @@
+package com.schoolbilling;
+
+import com.nimbusds.jose.*;
+import com.nimbusds.jose.crypto.*;
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import com.nimbusds.jwt.*;
+import com.schoolbilling.tenant.SchoolAccess;
+import com.networknt.schema.*;
+import java.net.URI;
+import java.net.http.*;
+import java.sql.*;
+import java.time.Instant;
+import java.util.*;
+import java.util.Date;
+import java.util.function.Consumer;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.*;
+import tools.jackson.databind.*;
+import static com.schoolbilling.LocalFoundation.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("test")
+class FoundationIT {
+    private static final LocalFoundation LOCAL = start();
+    private static LocalFoundation start() {
+        try { return new LocalFoundation(); }
+        catch (Exception ex) { throw new ExceptionInInitializerError(ex); }
+    }
+    @AfterAll static void stop() { LOCAL.close(); }
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry r) {
+        r.add("DB_URL",LOCAL.db::getJdbcUrl);
+        r.add("DB_PASSWORD",() -> LOCAL.runtimePassword);
+        r.add("AUTH_ISSUER",() -> LOCAL.issuer);
+        r.add("AUTH_JWKS_URI",() -> LOCAL.issuer+"/keys");
+        r.add("AUTH_AUDIENCE",() -> "authenticated");
+        r.add("CORS_ORIGIN",() -> "http://localhost:5173");
+    }
+    @LocalServerPort int port;
+    @Autowired DataSource pool;
+    @Autowired SchoolAccess access;
+    @Autowired JdbcClient jdbc;
+    @Autowired ObjectMapper json;
+    @Autowired
+    @org.springframework.beans.factory.annotation.Qualifier("requestMappingHandlerMapping")
+    org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping routes;
+    final HttpClient http = HttpClient.newHttpClient();
+
+    @Test void contractCoversApiOperations() throws Exception {
+        var contract = json.readTree(java.nio.file.Path.of("docs/openapi.json").toFile()).get("paths");
+        Set<String> documented = new TreeSet<>();
+        for (String path : contract.propertyNames()) {
+            if (path.startsWith("/api/v1/"))
+                for (String method : contract.get(path).propertyNames()) documented.add(method+" "+path);
+        }
+        Set<String> implemented = new TreeSet<>();
+        for (var route : routes.getHandlerMethods().keySet()) {
+            for (String path : route.getPatternValues()) {
+                if (path.startsWith("/api/v1/")) route.getMethodsCondition().getMethods().forEach(
+                        method -> implemented.add(method.name().toLowerCase(Locale.ROOT)+" "+path));
+            }
+        }
+        assertEquals(documented,implemented);
+    }
+
+    private HttpResponse<String> request(String token, String path, UUID school, String body) throws Exception {
+        var req = HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+path))
+                .timeout(java.time.Duration.ofSeconds(20)).header("Accept","application/json, application/problem+json");
+        if (token != null) req.header("Authorization","Bearer "+token);
+        if (school != null) req.header("X-School-Id",school.toString());
+        if (body != null) req.header("Content-Type","application/json").PUT(HttpRequest.BodyPublishers.ofString(body));
+        return http.send(req.build(),HttpResponse.BodyHandlers.ofString());
+    }
+    private String token() throws Exception { return LOCAL.token(SUBJECT_A,c -> {}); }
+    private JsonNode contract() throws Exception {
+        return json.readTree(java.nio.file.Path.of("docs/openapi.json").toFile());
+    }
+
+    private void matches(JsonNode schema, String payload) throws Exception {
+        var root = json.createObjectNode();
+        root.set("$defs",contract().at("/components/schemas"));
+        root.putArray("allOf").add(schema);
+        var validator = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012)
+                .getSchema(root.toString().replace("#/components/schemas/","#/$defs/"));
+        var errors = validator.validate(payload,InputFormat.JSON,
+                ctx -> ctx.getExecutionConfig().setFormatAssertionsEnabled(true));
+        assertTrue(errors.isEmpty(),errors::toString);
+    }
+
+    private void verifyResponse(String route, String method, int status, HttpResponse<String> response) throws Exception {
+        assertEquals(status,response.statusCode());
+        var doc = contract();
+        var definition = doc.get("paths").get(route).get(method).get("responses").get(Integer.toString(status));
+        if (definition.has("$ref")) definition = doc.at(definition.get("$ref").asString().substring(1));
+        var media = response.headers().firstValue("Content-Type").orElseThrow().split(";")[0];
+        matches(definition.get("content").get(media).get("schema"),response.body());
+        String id = response.headers().firstValue("X-Correlation-ID").orElseThrow();
+        UUID.fromString(id);
+        if (status >= 400 && route.startsWith("/api/")) {
+            var problem = json.readTree(response.body());
+            assertEquals(status,problem.get("status").asInt());
+            assertEquals(id,problem.get("correlationId").asString());
+            assertEquals("urn:uuid:"+id,problem.get("instance").asString());
+            if (status==401) assertEquals("Bearer",response.headers().firstValue("WWW-Authenticate").orElseThrow());
+        }
+    }
+
+    @Test void verifiesLiveOpenApiSchemas() throws Exception {
+        String me = "/api/v1/me";
+        verifyResponse(me,"get",200,request(token(),me,SCHOOL_A,null));
+        verifyResponse(me,"get",401,request(null,me,SCHOOL_A,null));
+        verifyResponse(me,"get",401,request("invalid",me,SCHOOL_A,null));
+        verifyResponse(me,"get",403,request(token(),me,SCHOOL_B,null));
+        verifyResponse(me,"get",403,request(LOCAL.token(SUBJECT_A,c -> c.claim("aal","aal1")),me,SCHOOL_A,null));
+        String base = "/api/v1/schools/{school}";
+        for (String suffix : List.of("/academic-years","/classes","/classes/{classId}/sections","/settings")) {
+            var result = request(token(),path(SCHOOL_A)+suffix.replace("{classId}",id(401).toString()),null,null);
+            verifyResponse(base+suffix,"get",200,result);
+        }
+        String route = base+"/settings";
+        String url = path(SCHOOL_A)+"/settings";
+        long version = json.readTree(request(token(),url,null,null).body()).get("version").asLong();
+        String input = "{\"displayName\":\"Contract School\",\"version\":"+version+"}";
+        matches(contract().get("paths").get(route).get("put").at("/requestBody/content/application~1json/schema"),input);
+        verifyResponse(route,"put",200,request(token(),url,null,input));
+        verifyResponse(route,"put",409,request(token(),url,null,input));
+        var invalid = request(token(),url,null,"{\"displayName\":\" \",\"version\":-1}");
+        verifyResponse(route,"put",400,invalid);
+        assertEquals("[\"displayName\",\"version\"]",json.readTree(invalid.body()).get("fields").toString());
+        verifyResponse(route,"put",400,request(token(),url,null,input.replace("}",",\"extra\":true}")));
+    }
+
+    private void probe(String suffix, int status, String state) throws Exception {
+        String path = "/actuator/health"+suffix;
+        var response = request(null,path,null,null);
+        verifyResponse(path,"get",status,response);
+        assertEquals("{\"status\":\""+state+"\"}",response.body());
+    }
+
+    @Test void exposesOnlyMinimalHealth() throws Exception {
+        for (String path : List.of("/liveness","/readiness")) probe(path,200,"UP");
+        for (String path : List.of("/actuator/health","/actuator/env","/actuator/health/foundation","/v3/api-docs","/swagger-ui/index.html")) {
+            assertEquals(401,request(null,path,null,null).statusCode());
+            assertEquals(403,request(token(),path,null,null).statusCode());
+        }
+    }
+
+    @Test void recoversFromDatabaseOutage() throws Exception {
+        String maintenance = LOCAL.db.getJdbcUrl().replace("/schoolbilling_local","/postgres");
+        try (var admin=DriverManager.getConnection(maintenance, LOCAL.db.getUsername(), LOCAL.db.getPassword());
+             var sql=admin.createStatement()) {
+            sql.execute("ALTER DATABASE schoolbilling_local ALLOW_CONNECTIONS false");
+            try {
+                sql.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename='finance_runtime'");
+                probe("/readiness",503,"DOWN");
+                probe("/liveness",200,"UP");
+            } finally { sql.execute("ALTER DATABASE schoolbilling_local ALLOW_CONNECTIONS true"); }
+        }
+        probe("/readiness",200,"UP");
+        assertEquals(200,me(token(),SCHOOL_A));
+    }
+
+    @Test void refusesUnsafeDatabaseChanges() throws Exception {
+        for (var change : List.of(
+                List.of("GRANT SELECT ON finance.financial_years TO finance_runtime","REVOKE SELECT ON finance.financial_years FROM finance_runtime"),
+                List.of("ALTER ROLE finance_runtime BYPASSRLS","ALTER ROLE finance_runtime NOBYPASSRLS"),
+                List.of("ALTER TABLE finance.sections NO FORCE ROW LEVEL SECURITY","ALTER TABLE finance.sections FORCE ROW LEVEL SECURITY"),
+                List.of("CREATE FUNCTION finance.leak() RETURNS int LANGUAGE sql AS 'SELECT 1'","DROP FUNCTION finance.leak()"))) {
+            LOCAL.admin(change.getFirst());
+            try { probe("/readiness",503,"DOWN"); }
+            finally { LOCAL.admin(change.getLast()); }
+            probe("/readiness",200,"UP");
+        }
+    }
+
+    @Test void detectsMigrationDrift() throws Exception {
+        LOCAL.admin("UPDATE finance_history.flyway_schema_history SET checksum=checksum+1 WHERE version='1'");
+        try {
+            assertFalse(LOCAL.flyway.validateWithResult().validationSuccessful);
+            probe("/readiness",503,"DOWN");
+        } finally { LOCAL.admin("UPDATE finance_history.flyway_schema_history SET checksum=checksum-1 WHERE version='1'"); }
+        LOCAL.flyway.validate();
+        probe("/readiness",200,"UP");
+    }
+
+    @Test void allowsOnlyConfiguredCorsOrigin() throws Exception {
+        for (String origin : List.of("http://localhost:5173","https://untrusted.example")) {
+            var req = HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+"/api/v1/me"))
+                    .header("Origin",origin).header("Access-Control-Request-Method","GET")
+                    .header("Access-Control-Request-Headers","authorization,x-school-id")
+                    .method("OPTIONS",HttpRequest.BodyPublishers.noBody()).build();
+            var res = http.send(req,HttpResponse.BodyHandlers.ofString());
+            boolean allowed = origin.equals("http://localhost:5173");
+            assertEquals(allowed ? 200 : 403,res.statusCode());
+            assertEquals(allowed ? Optional.of(origin) : Optional.empty(),res.headers().firstValue("Access-Control-Allow-Origin"));
+            assertTrue(res.headers().firstValue("Access-Control-Allow-Credentials").isEmpty());
+        }
+    }
+    private int me(String token, UUID school) throws Exception { return request(token,"/api/v1/me",school,null).statusCode(); }
+    private String path(UUID school) { return "/api/v1/schools/"+school; }
+    private void rejected(Consumer<JWTClaimsSet.Builder> change) throws Exception {
+        assertEquals(401, me(LOCAL.token(SUBJECT_A,change),SCHOOL_A));
+    }
+
+    @Test void acceptsSignedTokenAndDatabaseRole() throws Exception {
+        var response = request(LOCAL.token(SUBJECT_A,c -> c.claim("role","operator")),"/api/v1/me",SCHOOL_A,null);
+        assertEquals(200,response.statusCode(),response.body());
+        assertEquals("ACCOUNTANT",json.readTree(response.body()).get("role").asString());
+    }
+    @Test void rejectsMalformedAndMissingTokens() throws Exception {
+        assertEquals(401,me("malformed",SCHOOL_A));
+        assertEquals(401,me(null,SCHOOL_A));
+    }
+    @Test void rejectsExpiredAndMissingExpiry() throws Exception {
+        rejected(c -> c.expirationTime(Date.from(Instant.now().minusSeconds(300))));
+        rejected(c -> c.expirationTime(null));
+    }
+    @Test void rejectsPrematureToken() throws Exception { rejected(c -> c.notBeforeTime(Date.from(Instant.now().plusSeconds(300)))); }
+    @Test void rejectsWrongIssuer() throws Exception { rejected(c -> c.issuer("https://invalid.example")); }
+    @Test void rejectsWrongAudience() throws Exception { rejected(c -> c.audience("other")); }
+    @Test void rejectsInvalidSubject() throws Exception { rejected(c -> c.subject("1-1-1-1-1")); }
+    @Test void rejectsUntrustedSignatureAndAlgorithm() throws Exception {
+        var claims = SignedJWT.parse(token()).getJWTClaimsSet();
+        var wrongKey = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(LOCAL.key.getKeyID()).build(),claims);
+        wrongKey.sign(new RSASSASigner(new RSAKeyGenerator(2048).generate()));
+        assertEquals(401,me(wrongKey.serialize(),SCHOOL_A));
+        var wrongAlgorithm = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256),claims);
+        byte[] secret = new byte[32];
+        new java.security.SecureRandom().nextBytes(secret);
+        wrongAlgorithm.sign(new MACSigner(secret));
+        assertEquals(401,me(wrongAlgorithm.serialize(),SCHOOL_A));
+    }
+    @Test void requiresAccountantMfa() throws Exception {
+        assertEquals(403,me(LOCAL.token(SUBJECT_A,c -> c.claim("aal","aal1")),SCHOOL_A));
+        assertEquals(403,me(LOCAL.token(SUBJECT_A,c -> c.claim("aal",null)),SCHOOL_A));
+    }
+    @Test void deniesUnknownSchoolAndOtherSchoolApi() throws Exception {
+        assertEquals(403,me(token(),UUID.randomUUID()));
+        assertEquals(403,me(LOCAL.token(SUBJECT_A,c -> c.claim("school_id",SCHOOL_B.toString())),SCHOOL_B));
+        assertEquals(403,request(token(),path(SCHOOL_B)+"/settings",null,null).statusCode());
+        assertEquals(403,request(token(),path(SCHOOL_B)+"/settings",null,"{\"displayName\":\"Denied\",\"version\":0}").statusCode());
+    }
+    @Test void rechecksMembershipSchoolAndUserStatus() throws Exception {
+        String token = token();
+        for (String sql : List.of("UPDATE finance.school_memberships SET status=? WHERE school_id=?",
+                "UPDATE finance.schools SET status=? WHERE id=?","UPDATE finance.app_users SET status=? WHERE auth_subject=?")) {
+            UUID key = sql.contains("auth_subject") ? SUBJECT_A : SCHOOL_A;
+            try {
+                LOCAL.admin(sql,"INACTIVE",key);
+                assertEquals(403,me(token,SCHOOL_A));
+            } finally { LOCAL.admin(sql,"ACTIVE",key); }
+            assertEquals(200,me(token,SCHOOL_A));
+        }
+    }
+    @Test void readsBoundedCatalogAndHidesForeignClass() throws Exception {
+        for (String suffix : List.of("/academic-years","/classes","/classes/"+id(401)+"/sections")) {
+            var response = request(token(),path(SCHOOL_A)+suffix+"?page=0&size=1",null,null);
+            assertEquals(200,response.statusCode(),response.body());
+            assertEquals(1,json.readTree(response.body()).size());
+            assertEquals("[]",request(token(),path(SCHOOL_A)+suffix+"?page=1&size=1",null,null).body());
+        }
+        assertEquals("[]",request(token(),path(SCHOOL_A)+"/classes/"+id(402)+"/sections",null,null).body());
+        assertEquals(400,request(token(),path(SCHOOL_A)+"/classes?size=101",null,null).statusCode());
+    }
+    @Test void validatesAndRedactsProblems() throws Exception {
+        assertEquals(400,request(token(),"/api/v1/schools/invalid/settings",null,null).statusCode());
+        String input = "PRIVATE-VALUE-".repeat(12);
+        var response = request(token(),path(SCHOOL_A)+"/settings",null,"{\"displayName\":\""+input+"\",\"version\":0}");
+        assertEquals(400,response.statusCode());
+        assertTrue(response.headers().firstValue("Content-Type").orElseThrow().startsWith("application/problem+json"));
+        var error = json.readTree(response.body());
+        assertEquals(response.headers().firstValue("X-Correlation-ID").orElseThrow(),error.get("correlationId").asString());
+        assertTrue(error.has("code") && error.has("instance") && error.has("detail") && error.has("fields"));
+        assertFalse(response.body().contains(input));
+        assertFalse(response.body().contains("Exception"));
+    }
+    @Test void updatesOnceAndAppendsCorrelatedAudit() throws Exception {
+        String url = path(SCHOOL_A)+"/settings";
+        var read = request(token(),url,null,null);
+        assertEquals(200,read.statusCode(),read.body());
+        long version = json.readTree(read.body()).get("version").asLong();
+        String change = "{\"displayName\":\"Synthetic Rename\",\"version\":"+version+"}";
+        var updated = request(token(),url,null,change);
+        assertEquals(200,updated.statusCode(),updated.body());
+        assertEquals(version+1,json.readTree(updated.body()).get("version").asLong());
+        assertEquals(409,request(token(),url,null,change).statusCode());
+        UUID correlation = UUID.fromString(updated.headers().firstValue("X-Correlation-ID").orElseThrow());
+        assertEquals(1,access.read(SUBJECT_A,SCHOOL_A,m -> jdbc.sql(
+                "SELECT count(*) FROM finance.audit_logs WHERE correlation_id=? AND membership_id=?")
+                .param(correlation).param(m.membershipId()).query(Integer.class).single()).intValue());
+    }
+
+    private String scalar(Connection c,String sql,Object... params) throws SQLException {
+        try (var stmt = c.prepareStatement(sql)) {
+            for (int i=0; i<params.length; i++) stmt.setObject(i+1,params[i]);
+            try (var rows = stmt.executeQuery()) { assertTrue(rows.next()); return rows.getString(1); }
+        }
+    }
+    private void bind(Connection c,UUID school) throws SQLException {
+        scalar(c,"SELECT set_config('app.school_id',?,true)",school.toString());
+    }
+    private void denied(String sql,String state) throws SQLException {
+        try (var c = pool.getConnection()) {
+            c.setAutoCommit(false);
+            try {
+                bind(c,SCHOOL_A);
+                try (var stmt = c.createStatement()) {
+                    var error = assertThrows(SQLException.class,() -> stmt.execute(sql));
+                    assertEquals(state,error.getSQLState());
+                }
+            } finally { c.rollback(); }
+        }
+    }
+    @Test void runtimeCannotSelectInsertUpdateDeleteOtherTenant() throws Exception {
+        try (var c = pool.getConnection()) {
+            c.setAutoCommit(false);
+            try {
+                bind(c,SCHOOL_A);
+                assertEquals("0",scalar(c,"SELECT count(*) FROM finance.school_settings WHERE school_id=?",SCHOOL_B));
+                try (var update = c.prepareStatement("UPDATE finance.school_settings SET version=version+1 WHERE school_id=?")) {
+                    update.setObject(1,SCHOOL_B);
+                    assertEquals(0,update.executeUpdate());
+                }
+            } finally { c.rollback(); }
+        }
+        denied("INSERT INTO finance.audit_logs(school_id,membership_id,action,entity_id,correlation_id) VALUES ('"
+                +SCHOOL_B+"',gen_random_uuid(),'TEST',gen_random_uuid(),gen_random_uuid())","42501");
+        denied("DELETE FROM finance.school_settings WHERE school_id='"+SCHOOL_B+"'","42501");
+    }
+    @Test void rejectsCrossSchoolCompositeForeignKey() throws Exception {
+        UUID foreign = access.read(SUBJECT_B,SCHOOL_B,SchoolAccess.Membership::membershipId);
+        denied("INSERT INTO finance.audit_logs(school_id,membership_id,action,entity_id,correlation_id) VALUES ('"
+                +SCHOOL_A+"','"+foreign+"','TEST',gen_random_uuid(),gen_random_uuid())","23503");
+    }
+    @Test void missingContextDeniesReadsWritesAndIdentityEnumeration() throws Exception {
+        try (var c = pool.getConnection()) {
+            for (String sql : List.of("SELECT count(*) FROM finance.school_settings","SELECT count(id) FROM finance.schools",
+                    "SELECT count(id) FROM finance.app_users","SELECT count(id) FROM finance.school_memberships")) {
+                assertEquals("0",scalar(c,sql));
+            }
+            var failure = assertThrows(SQLException.class,() -> {
+                try (var stmt=c.createStatement()) {
+                    stmt.executeUpdate("INSERT INTO finance.audit_logs(school_id,membership_id,action,entity_id,correlation_id)"
+                            +" VALUES ('"+SCHOOL_A+"',gen_random_uuid(),'TEST',gen_random_uuid(),gen_random_uuid())");
+                }
+            });
+            assertEquals("42501",failure.getSQLState());
+        }
+    }
+    @Test void reusedConnectionResetsOnCommitAndRollback() throws Exception {
+        String pid;
+        try (var c=pool.getConnection()) {
+            pid=scalar(c,"SELECT pg_backend_pid()");
+            c.setAutoCommit(false);
+            bind(c,SCHOOL_A);
+            assertEquals(SCHOOL_A.toString(),scalar(c,"SELECT school_id FROM finance.school_settings"));
+            c.commit();
+        }
+        try (var c=pool.getConnection()) {
+            assertEquals(pid,scalar(c,"SELECT pg_backend_pid()"));
+            c.setAutoCommit(false);
+            bind(c,SCHOOL_B);
+            assertEquals(SCHOOL_B.toString(),scalar(c,"SELECT school_id FROM finance.school_settings"));
+            c.rollback();
+        }
+        try (var c=pool.getConnection()) {
+            assertEquals(pid,scalar(c,"SELECT pg_backend_pid()"));
+            assertEquals("0",scalar(c,"SELECT count(*) FROM finance.school_settings"));
+        }
+    }
+    @Test void enforcesReadOnlyAndRejectsNestedSchoolSwitch() {
+        access.read(SUBJECT_A,SCHOOL_A,m -> {
+            assertEquals("on",jdbc.sql("SHOW transaction_read_only").query(String.class).single());
+            assertEquals(SCHOOL_A,jdbc.sql("SELECT school_id FROM finance.school_settings").query(UUID.class).single());
+            assertThrows(IllegalStateException.class,() -> access.read(SUBJECT_B,SCHOOL_B,b -> b));
+            return null;
+        });
+    }
+    @Test void runtimeIsRestrictedAndAuditAppendOnly() throws Exception {
+        try (var c=pool.getConnection()) {
+            assertEquals("t",scalar(c,java.nio.file.Files.readString(java.nio.file.Path.of("src/main/resources/db/verify_runtime.sql"))));
+        }
+        for (String sql : List.of("SET ROLE finance_owner","SET ROLE finance_migrator","SET ROLE bootstrap_local",
+                "CREATE TABLE finance.forbidden (id integer)","ALTER TABLE finance.school_settings DISABLE ROW LEVEL SECURITY",
+                "TRUNCATE finance.audit_logs","UPDATE finance.audit_logs SET action='TEST'","DELETE FROM finance.audit_logs")) {
+            denied(sql,"42501");
+        }
+    }
+    @Test void migratesEmptyDatabaseAndValidatesSecondStartup() {
+        assertEquals(2,LOCAL.initialMigrations);
+        LOCAL.flyway.validate();
+        assertEquals(0,LOCAL.flyway.migrate().migrationsExecuted);
+        try (var second = new SpringApplicationBuilder(SchoolBillingApplication.class).profiles("test").run("--server.port=0",
+                "--DB_URL="+LOCAL.db.getJdbcUrl(),"--DB_PASSWORD="+LOCAL.runtimePassword,"--AUTH_ISSUER="+LOCAL.issuer,
+                "--AUTH_JWKS_URI="+LOCAL.issuer+"/keys","--AUTH_AUDIENCE=authenticated","--CORS_ORIGIN=http://localhost:5173")) {
+            assertTrue(second.isActive());
+        }
+        LOCAL.flyway.validate();
+    }
+}
