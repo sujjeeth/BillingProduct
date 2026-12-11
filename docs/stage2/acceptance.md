@@ -1,5 +1,46 @@
 # Stage 2 acceptance and security control matrix
 
+## Container security incident · 9 December 2026
+
+The published `backend-dhanusri` foundation job at `a2eec44a67773c9c5ee7d74c21c7b30436fcf659` failed its image gate with 161 findings, including four HIGH, and zero image secrets. Source, fetched history and dependency scans passed. The hosted log gives counts and image identity. The run retained no scanner artifact. [Failed GitHub job](https://github.com/sujjeeth/BillingProduct/actions/runs/48356405686/job/148490707928)
+
+Rescanning the previously accepted image reproduced 161 findings, including exactly four HIGH and zero CRITICAL. All four records identify **CVE-2026-136270**, one Ubuntu glibc source-package advisory affecting **libc-bin, libc-gconv-modules-extra, libc6 and locales**. Each package was installed at `2.43-2ubuntu2.7`. Ubuntu assigns HIGH and publishes `2.43-2ubuntu2.8` as the Resolute fix. The Java inventory and embedded Pebble binary had zero blocking findings. Individual IDs come from this matched reproduction. [Ubuntu security notice USN-9730-1](https://ubuntu.com/security/notices/USN-9730-1)
+
+| Build or scanner input | Earlier local acceptance | Failed hosted job | Local reproduction |
+|---|---|---|---|
+| Application image config ID (SHA-256) | `a90a2bccc59efb7e7b725188f0547fa916d060c71f5f963bccb17fdfeb4ceea7` | `b8122bc493ad03412265a543f5f0b06f7f0c540b101133caddece28d41e840a8` | Same local config ID |
+| Temurin base index (SHA-256) | `6685f53f44eb3e4878625c6995e05384066e9d400df2eb18fcc7888740492ec7` | Same pin | Same pin |
+| Scanner | Trivy 0.77.0, digest beginning `6c905f47` | Same pin | Same pin |
+| Advisory data, UTC | Vulnerability DB updated 01:22. Java DB updated 01:01. | Clean runner fetched databases at 17:03. Database publication timestamps unavailable. | Fresh vulnerability DB updated 13:20. Java DB updated 01:01. |
+| Build context | Windows host, Java 21.0.11 build, Linux runtime | Ubuntu runner, Java 21.0.13.1 build, Linux runtime | Rescanned the original local image without rebuilding |
+
+The old image had four HIGH findings when only the vulnerability database was refreshed. Its previous database still counted as current in Trivy's local cache. Different application image IDs do not prevent this comparison of the unchanged Ubuntu package inventory.
+
+The fix keeps the pinned Temurin 21 JRE, applies updates from signed Ubuntu repositories during the build, and checks the four package versions explicitly. The verified build upgraded 21 packages, installed each affected binary at `2.43-2ubuntu2.8`, and ran as UID/GID 10001. The full scan now begins with empty databases. CI retains an allowlisted package report even when the scan blocks the job. See the [CI and update procedure](ci.md).
+
+### Remediation verification
+
+| Image scan | CRITICAL | HIGH | MEDIUM | LOW | UNKNOWN | Total | Image secrets |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Earlier local image, morning DB | 0 | 0 | 136 | 12 | 6 | 154 | 0 |
+| Failed hosted scan | Combined HIGH and CRITICAL = 4 | — | — | — | — | 161 | 0 |
+| Original local image, refreshed DB | 0 | 4 | 139 | 12 | 6 | 161 | 0 |
+| Patched local image, same refreshed DB | 0 | 0 | 66 | 12 | 6 | 84 | 0 |
+
+The patched Linux/amd64 image config is `sha256:6b40192a46f2139dea86ff46f1b216db248ac5bc0e27d1bc8a5b44b03ef3f471`. The JAR and 153-component SBOM hashes match the earlier snapshot below. All four glibc records disappeared from the image report. The remaining inventory is:
+
+- **Ubuntu packages:** 65 MEDIUM and 12 LOW. Trivy lists no fixed Ubuntu package version for these 77 records in this snapshot. Reassess on Ubuntu advisories and rebuild as signed updates arrive.
+- **Embedded Go runtime in /usr/bin/pebble:** one MEDIUM (CVE-2026-97054) and six UNKNOWN (CVE-2026-97044, -97047, -97048, -97049, -97050 and -97053). Pebble contains Go stdlib v1.27.3. The report lists Go 1.27.4 for the MEDIUM and 1.27.5 for the other six on that release line. The Java entrypoint launches the JRE directly. Review the UNKNOWN records with upstream and select a maintained base with a rebuilt or absent Pebble binary. An Ubuntu package upgrade alone does not replace that embedded standard library.
+- **Application JAR inventory:** zero reported image vulnerabilities. No application dependency or database migration change was required.
+
+Local verification passed all 37 Maven tests with zero failures, errors or skips, Flyway V1/V2, 21 PostgreSQL business assertions and both concurrent transactions. The constrained image passed startup, minimum privilege, read-only filesystem, health, database outage/recovery and graceful SIGTERM tests. Eight existing CI evidence checks passed. Two new negative tests verified blocked package and secret output redaction and incomplete evidence on scanner failure.
+
+The complete local CI scan exited 0 with fresh vulnerability and Java databases (published at 13:20 and 01:01 UTC respectively). It confirmed 84 image findings, zero HIGH/CRITICAL, zero source/history/image secrets and zero blocking SBOM findings. The local before and after reports are target/original-security-evidence.json and target/security-evidence.json. The checkout field records the baseline commit because the remediation is uncommitted.
+
+The last observed hosted run of the original commit failed. Hosted verification of the uncommitted remediation awaits authorized publication and a successful foundation job. Dhanusri can compare the retained package report with the reproduced failing inventory before approval. Supabase staging and production acceptance remain open.
+
+## Earlier foundation acceptance snapshot
+
 9 December 2026 · Windows, Java 21.0.11, Maven 3.9.11, Spring Boot 4.2.0 and disposable PostgreSQL 17.12
 
 | Environment | Decision | Scope |
