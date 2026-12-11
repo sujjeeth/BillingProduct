@@ -1,0 +1,1065 @@
+{
+  "info": {
+    "name": "School Billing | Foundation QA",
+    "description": "Run in order on a fresh disposable fixture. Includes one successful settings change.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (!/^http:\\/\\/127\\.0\\.0\\.1:\\d+$/.test(pm.variables.get('baseUrl'))) {",
+          "    pm.execution.skipRequest();",
+          "    throw Error('Only the disposable loopback server is permitted');",
+          "}",
+          "if (pm.info.requestName.startsWith('V09 ')) {",
+          "    pm.variables.set('staleVersion', Number(pm.environment.get('settingsVersion')) - 1);",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const expected = {",
+          "    \"H01\": 200,",
+          "    \"H02\": 200,",
+          "    \"A01\": 200,",
+          "    \"A02\": 401,",
+          "    \"A03\": 401,",
+          "    \"A04\": 401,",
+          "    \"A05\": 401,",
+          "    \"A06\": 403,",
+          "    \"A07\": 403,",
+          "    \"S01\": 200,",
+          "    \"S02\": 200,",
+          "    \"S03\": 200,",
+          "    \"C01\": 200,",
+          "    \"C02\": 200,",
+          "    \"C03\": 200,",
+          "    \"C04\": 200,",
+          "    \"N01\": 400,",
+          "    \"N02\": 400,",
+          "    \"N03\": 400,",
+          "    \"N04\": 405,",
+          "    \"N05\": 400,",
+          "    \"T01\": 403,",
+          "    \"T02\": 403,",
+          "    \"T03\": 403,",
+          "    \"T04\": 403,",
+          "    \"T05\": 200,",
+          "    \"T06\": 403,",
+          "    \"V01\": 400,",
+          "    \"V02\": 400,",
+          "    \"V03\": 400,",
+          "    \"V04\": 400,",
+          "    \"V05\": 400,",
+          "    \"V06\": 400,",
+          "    \"V07\": 400,",
+          "    \"V08\": 400,",
+          "    \"V09\": 409,",
+          "    \"V10\": 200",
+          "};",
+          "const id = pm.info.requestName.split(' ')[0];",
+          "const env = key => pm.environment.get(key);",
+          "const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;",
+          "const correlation = pm.response.headers.get('X-Correlation-ID');",
+          "pm.test('Expected HTTP status', () => pm.response.to.have.status(expected[id]));",
+          "pm.test('Fresh correlation UUID', () => {",
+          "    pm.expect(correlation).to.match(uuid);",
+          "    pm.expect(correlation).not.to.equal(env('correlationId'));",
+          "    pm.environment.set('correlationId', correlation);",
+          "});",
+          "pm.test('Response contract and scope', () => {",
+          "    const value = pm.response.json();",
+          "    const media = pm.response.headers.get('Content-Type').split(';')[0];",
+          "    if (expected[id] >= 400) {",
+          "        pm.expect(media).to.equal('application/problem+json');",
+          "        const code = {400:'BAD_REQUEST',401:'UNAUTHORIZED',403:'FORBIDDEN',405:'METHOD_NOT_ALLOWED',409:'CONFLICT'}[expected[id]];",
+          "        const keys = ['type','title','detail','instance','status','code','correlationId'];",
+          "        if ('fields' in value) {",
+          "            keys.push('fields');",
+          "            pm.expect(value.fields).to.be.an('array');",
+          "            value.fields.forEach(field => pm.expect(field).to.be.oneOf(['displayName','version']));",
+          "        }",
+          "        pm.expect(value).to.have.all.keys(keys);",
+          "        pm.expect(value).to.include({status:expected[id], code, correlationId:correlation,",
+          "            type:'urn:schoolbilling:problem:'+code, instance:'urn:uuid:'+correlation});",
+          "        pm.expect(value.title).to.be.a('string').and.not.empty;",
+          "        pm.expect(value.detail).to.be.a('string').and.not.empty;",
+          "        if (expected[id] === 401) pm.expect(pm.response.headers.get('WWW-Authenticate')).to.equal('Bearer');",
+          "        pm.expect(pm.response.text()).not.to.match(/exception|stacktrace|jdbc:|password|bearer |Example School|Denied canary|eyJ[\\w-]+\\./i);",
+          "        ['schoolId','secondarySchoolId','classId','secondaryClassId'].forEach(k => pm.expect(pm.response.text()).not.to.include(env(k)));",
+          "        return;",
+          "    }",
+          "    if (id.startsWith('H')) {",
+          "        pm.expect(value).to.eql({status:'UP'});",
+          "        return;",
+          "    }",
+          "    pm.expect(media).to.equal('application/json');",
+          "    if (id === 'A01') {",
+          "        pm.expect(value).to.have.all.keys('schoolId','membershipId','role');",
+          "        pm.expect(value).to.include({schoolId:env('schoolId'),role:'ACCOUNTANT'});",
+          "        pm.expect(value.membershipId).to.match(uuid);",
+          "    } else if (id.startsWith('S') || id === 'V10') {",
+          "        pm.expect(value).to.have.all.keys('displayName','version','currency','timezone');",
+          "        pm.expect(value).to.include({currency:'INR',timezone:'Asia/Kolkata',",
+          "            displayName:id === 'S01' ? 'Example School A' : 'QA update'});",
+          "        pm.expect(Number.isSafeInteger(value.version) && value.version >= 0).to.equal(true);",
+          "        if (id !== 'S01') pm.expect(value.version).to.equal(Number(env('settingsVersion')) + (id === 'S02' ? 1 : 0));",
+          "        if (id === 'S01' || id === 'S02') pm.environment.set('settingsVersion',String(value.version));",
+          "    } else if (id === 'C04' || id === 'T05') {",
+          "        pm.expect(value).to.eql([]);",
+          "    } else {",
+          "        pm.expect(value).to.be.an('array').of.length(1);",
+          "        const row = value[0];",
+          "        pm.expect(row.id).to.match(uuid);",
+          "        if (id === 'C01') {",
+          "            pm.expect(row).to.eql({id:row.id,name:'2026-27',startsOn:'2026-04-01',endsOn:'2027-03-31',status:'ACTIVE'});",
+          "        } else if (id === 'C02') {",
+          "            pm.expect(Number.isInteger(row.displayOrder)).to.equal(true);",
+          "            pm.expect(row).to.eql({id:env('classId'),name:'Class 1',displayOrder:row.displayOrder,active:true});",
+          "        } else {",
+          "            pm.expect(id).to.equal('C03');",
+          "            pm.expect(row).to.eql({id:row.id,name:'Section A',classId:env('classId'),active:true});",
+          "        }",
+          "    }",
+          "});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Health checks",
+      "item": [
+        {
+          "name": "H01 Liveness",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              }
+            ],
+            "url": "{{baseUrl}}/actuator/health/liveness",
+            "description": "Expect 200. UP only."
+          }
+        },
+        {
+          "name": "H02 Readiness",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              }
+            ],
+            "url": "{{baseUrl}}/actuator/health/readiness",
+            "description": "Expect 200. UP only."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "A01 Active accountant",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "X-School-Id",
+                "value": "{{schoolId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me",
+            "description": "Expect 200. A membership and role."
+          }
+        },
+        {
+          "name": "A02 No bearer",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "X-School-Id",
+                "value": "{{schoolId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me",
+            "description": "Expect 401. Bearer challenge."
+          }
+        },
+        {
+          "name": "A03 Malformed bearer",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer malformed"
+              },
+              {
+                "key": "X-School-Id",
+                "value": "{{schoolId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me",
+            "description": "Expect 401. Bearer challenge."
+          }
+        },
+        {
+          "name": "A04 Expired JWT",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{expiredToken}}"
+              },
+              {
+                "key": "X-School-Id",
+                "value": "{{schoolId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me",
+            "description": "Expect 401. Bearer challenge."
+          }
+        },
+        {
+          "name": "A05 Altered signature",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{badSignatureToken}}"
+              },
+              {
+                "key": "X-School-Id",
+                "value": "{{schoolId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me",
+            "description": "Expect 401. Bearer challenge."
+          }
+        },
+        {
+          "name": "A06 AAL1 only",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{aal1Token}}"
+              },
+              {
+                "key": "X-School-Id",
+                "value": "{{schoolId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me",
+            "description": "Expect 403. Access denied."
+          }
+        },
+        {
+          "name": "A07 Inactive membership",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{inactiveToken}}"
+              },
+              {
+                "key": "X-School-Id",
+                "value": "{{schoolId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me",
+            "description": "Expect 403. Access denied."
+          }
+        }
+      ]
+    },
+    {
+      "name": "School settings",
+      "item": [
+        {
+          "name": "S01 Read original",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/settings",
+            "description": "Expect 200. Seed name, INR, timezone and version."
+          }
+        },
+        {
+          "name": "S02 Update with current version",
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/settings",
+            "description": "Expect 200. QA update, version +1.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"displayName\":\"QA update\",\"version\":{{settingsVersion}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "S03 Read after write",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/settings",
+            "description": "Expect 200. Updated name and version."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Academic configuration",
+      "item": [
+        {
+          "name": "C01 Academic year",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/academic-years?page=0&size=1",
+            "description": "Expect 200. One active year with seed dates."
+          }
+        },
+        {
+          "name": "C02 Classes",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/classes",
+            "description": "Expect 200. A class ID, order and active flag."
+          }
+        },
+        {
+          "name": "C03 Sections",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/classes/{{classId}}/sections",
+            "description": "Expect 200. Active section under A class."
+          }
+        },
+        {
+          "name": "C04 Last legal page",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/classes?page=10000&size=100",
+            "description": "Expect 200. Empty array."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Negative scenarios",
+      "item": [
+        {
+          "name": "N01 Missing school header",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me",
+            "description": "Expect 400. Bad request."
+          }
+        },
+        {
+          "name": "N02 Malformed school UUID",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/not-a-uuid/settings",
+            "description": "Expect 400. Bad request."
+          }
+        },
+        {
+          "name": "N03 Malformed class UUID",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/classes/invalid/sections",
+            "description": "Expect 400. Bad request."
+          }
+        },
+        {
+          "name": "N04 Unsupported method",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/settings",
+            "description": "Expect 405. Method not allowed."
+          }
+        },
+        {
+          "name": "N05 Invalid school header",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "X-School-Id",
+                "value": "bad"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me",
+            "description": "Expect 400. Bad request."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tenant isolation",
+      "item": [
+        {
+          "name": "T01 A selects B",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "X-School-Id",
+                "value": "{{secondarySchoolId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me",
+            "description": "Expect 403. No membership details."
+          }
+        },
+        {
+          "name": "T02 A reads B settings",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{secondarySchoolId}}/settings",
+            "description": "Expect 403. No settings."
+          }
+        },
+        {
+          "name": "T03 A writes B settings",
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{secondarySchoolId}}/settings",
+            "description": "Expect 403. No settings or reflected input.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"displayName\":\"Denied canary\",\"version\":0}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "T04 A lists B classes",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{secondarySchoolId}}/classes",
+            "description": "Expect 403. No classes."
+          }
+        },
+        {
+          "name": "T05 B parent in A",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/classes/{{secondaryClassId}}/sections",
+            "description": "Expect 200. Empty array."
+          }
+        },
+        {
+          "name": "T06 A lists B sections",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{secondarySchoolId}}/classes/{{secondaryClassId}}/sections",
+            "description": "Expect 403. No sections."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Validation and concurrency",
+      "item": [
+        {
+          "name": "V01 Negative page",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/academic-years?page=-1",
+            "description": "Expect 400. Bad request."
+          }
+        },
+        {
+          "name": "V02 Page above limit",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/classes?page=10001",
+            "description": "Expect 400. Bad request."
+          }
+        },
+        {
+          "name": "V03 Zero size",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/classes/{{classId}}/sections?size=0",
+            "description": "Expect 400. Bad request."
+          }
+        },
+        {
+          "name": "V04 Oversized page",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/classes?size=101",
+            "description": "Expect 400. Bad request."
+          }
+        },
+        {
+          "name": "V05 Missing display name",
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/settings",
+            "description": "Expect 400. Bad request.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"version\":{{settingsVersion}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "V06 Missing version",
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/settings",
+            "description": "Expect 400. Bad request.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"displayName\":\"Missing\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "V07 Blank name",
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/settings",
+            "description": "Expect 400. Bad request.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"displayName\":\"   \",\"version\":{{settingsVersion}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "V08 Negative version",
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/settings",
+            "description": "Expect 400. Bad request.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"displayName\":\"Negative\",\"version\":-1}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "V09 Stale version",
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/settings",
+            "description": "Expect 409. Refresh required.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"displayName\":\"Stale\",\"version\":{{staleVersion}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "V10 Confirm rejected writes did not persist",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/settings",
+            "description": "Expect 200. S02 name and version unchanged."
+          }
+        }
+      ]
+    }
+  ]
+}

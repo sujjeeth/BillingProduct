@@ -6,7 +6,8 @@ import xml.etree.ElementTree as ET
 required = {
     "auth.infrastructure.HostedAuthTest": {"rejectsHostedAuthDowngrades"},
     "shared.persistence.DeploymentTest": {"rejectsUnsafeProductionInputs", "enforcesHostedTrustAndPoolBounds"},
-    "MoneyTest": set("preservesExactPaise rejectsFractionalPaise enforcesDatabasePrecision".split()),
+    "MoneyTest": set("""preservesExactPaise rejectsFractionalPaise enforcesDatabasePrecision
+        acceptsBothSignedPrecisionLimitsAndRejectsOneExtraPaise""".split()),
     "ArchitectureTest": {"modulesHaveNoCycles", "externalDependenciesUsePublicModuleInterfaces", "recognizesEveryApplicationModule"},
     "FoundationIT": set("""
         acceptsSignedTokenAndDatabaseRole rejectsMalformedAndMissingTokens rejectsExpiredAndMissingExpiry
@@ -20,6 +21,10 @@ required = {
         contractCoversApiOperations
         verifiesLiveOpenApiSchemas exposesOnlyMinimalHealth recoversFromDatabaseOutage
         refusesUnsafeDatabaseChanges detectsMigrationDrift allowsOnlyConfiguredCorsOrigin
+        requiresBearerEvenWhenTokenIsInCookie rejectsMissingSelectionAndReplacesCallerCorrelation
+        foreignPathCannotBeOverriddenBySchoolHeader scopesCatalogAndSectionParentsInBothDirections
+        enforcesPaginationBoundsOnEveryCatalog validatesSettingsBoundariesBeforeChangingState
+        competingSettingsWritesHaveOneWinnerAndOneAudit clearsAllScopeKeysAfterServiceCommitRollbackAndDenial
     """.split()),
 }
 
