@@ -1,6 +1,6 @@
 # Approval acceptance matrix
 
-**36 planned cases · 0 executed for the proposed module.** Status applies to every row. The earlier foundation run covers 46 existing Maven tests and 21 separate SQL business assertions. Its BR-12 mechanism probe exercised limited challenge binding and single consumption. Full correspondent sessions, grant rotation, audit attribution, target-owner application and the endpoints below require future implementation. [Foundation QA](../../qa/foundation-acceptance.md) · [Mechanism probe scope](../../architecture/foundation-audit.md#executed-business-scenarios)
+**36 planned end-to-end cases · 0 executed end to end.** The rows below retain their proposed production oracles. The Stage 1.2 crosswalk at the end records executed domain tests separately. Earlier foundation evidence includes 46 existing Maven tests and 21 separate SQL business assertions. [Foundation QA](../../qa/foundation-acceptance.md) · [Mechanism probe scope](../../architecture/foundation-audit.md#executed-business-scenarios)
 
 ## Fixture and evidence
 
@@ -55,3 +55,56 @@ In the tables, “no app” means there is no application row. `APPROVED / PENDI
 | A36 Missing or unauthorized slot | A has authorized morning slot only; evening remains missing. B controls captured. | Attempt manual entry without correspondent authorization and inspect end-of-day completeness. | Denied entry, evening shown as missing. | No evening authorization or verified observation. | No inferred zero/copied balance, no verification email, no journal delta in either school. | Redacted denial and unchanged morning evidence. |
 
 Future execution requires Sujjeeth's tenant-scoped permission, independent person/recipient verification, actor-aware audit and approved persistence contracts. Dhanusri can independently verify journal invariants and QA evidence using the [B01–B14 manual bank scenarios](../../qa/manual-bank-verification-tests.md). The [state matrix](state-transitions.md) governs transaction outcomes and the [API contract](api-contracts.md) governs response visibility and HTTP status by credential.
+
+## Stage 1.2 domain evidence
+
+The focused Java 21 run executed **52 tests**: 20 request lifecycle tests, 12 immutable version/terms tests and 20 challenge/scope checks. All passed with zero failures, errors or skips. Each method below maps to the acceptance case whose **domain predicate** it exercises. The two parameterized methods contribute nine scope-mismatch and seven challenge-mismatch invocations. Each invocation identifies its specific case in the parameter name. All times, IDs and amounts are synthetic.
+
+**[ApprovalVersionTest](../../../src/test/java/com/schoolbilling/approvalnotification/domain/approval/ApprovalVersionTest.java)**
+
+| Stage 1.1 cases | Executed JUnit methods |
+|---|---|
+| A01, A28 | `slotCanonicalVector`, `rejectsInvalidObservationAmounts` |
+| A15, A28 | `correctedObservationCanonicalVector`, `unicodeCorrectionCanonicalVector`, `changedMaterialRetainsOriginalFrozenTerms`, `bindsCorrectionReasonExactlyAndRejectsMalformedText` |
+| A08, A15, A16, A17 | `versionDigestBindsSchoolVersionContactAndTargetRevision` |
+| A28, A31 | `authorizationAndVerificationBindDistinctPurposesAndSlots` |
+| A01 | `rejectsMissingBindingAndNonpositiveVersions` |
+| A01, A09 | `rejectsEmptyOrBackwardsValidityInterval` |
+| A01, A15, A28 | `rejectsFutureObservationAndInvalidCorrectionPredecessor` |
+| A27 | `diagnosticTextRedactsFrozenFacts` |
+
+**[ApprovalRequestTest](../../../src/test/java/com/schoolbilling/approvalnotification/domain/approval/ApprovalRequestTest.java)**
+
+| Stage 1.1 cases | Executed JUnit methods |
+|---|---|
+| A01 | `createsPendingRequest`, `refusesLaterVersionAtCreation` |
+| A02, A25 | `approvalStartsPendingApplication` |
+| A03, A19 | `rejectionIsTerminal` |
+| A03 | `missingRejectionReasonChangesNothing` |
+| A03, A18 | `rejectsInvalidReasonWithoutChangingState` |
+| A18 | `cancellationRequiresOriginalRequesterAndCurrentVersion` |
+| A09 | `expiryBoundaryRejectsLateDecision` |
+| A09, A10 | `allowsDecisionImmediatelyBeforeExpiry` |
+| A19, A21 | `refusesDuplicateOrOppositeDecision` |
+| A15, A31 | `supersedesWithoutChangingPreviouslyReviewedTerms` |
+| A15 | `enforcesSuccessorOrder` |
+| A22 | `recordsApplicationSeparatelyAndRefusesSecondResult` |
+| A22, A26 | `applicationRejectsMissingOrMismatchedDecisionAndVersion` |
+| A16 | `staleTargetCannotApply`, `originalDecisionCannotApplyChangedTerms` |
+| A23 | `recordsPermanentFailure` |
+| A24 | `transientFailureAllowsRetry` |
+| A09, A22 | `rejectsBackdatedApplication` |
+| A28, A31 | `manualSlotApprovalCannotDecideSubmittedObservation` |
+
+**[ChallengeBindingTest](../../../src/test/java/com/schoolbilling/approvalnotification/domain/approval/ChallengeBindingTest.java)**
+
+| Stage 1.1 cases | Executed JUnit methods |
+|---|---|
+| A31 | `bindsExplicitAction` |
+| A06, A08, A15, A17, A31 | `rejectsMismatchedScope` |
+| A08, A15, A17, A31 | `rejectsMismatchedChallenge` |
+| A10 | `expiresAtChallengeDeadline` |
+| A09, A10 | `refusesPreCreationUseAndOverlongChallenge` |
+| A27 | `redactsDecisionInputsInDiagnostics` |
+
+**Acceptance still open.** None of A01–A36 has executed its full actor, HTTP, database-invariant and audit oracle against a production approval implementation. For example, sequential duplicate rejection supports A19, while A20/A21 still require competing transactions on separate connections. A22/A24 exercise aggregate transitions only. A25 retains decision references without producing a durable audit. A26 checks matching decision evidence; the permission service remains outstanding. A28 exercises two non-posting intents without any accounting dependency. The before/after PostgreSQL journal comparison remains Dhanusri's integration QA responsibility. Foundation HTTP and SQL results measure only the existing foundation.
