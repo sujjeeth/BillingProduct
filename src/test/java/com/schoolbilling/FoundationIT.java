@@ -79,6 +79,149 @@ class FoundationIT {
         return http.send(req.build(),HttpResponse.BodyHandlers.ofString());
     }
     private String token() throws Exception { return LOCAL.token(SUBJECT_A,c -> {}); }
+
+    @Test void requiresBearerEvenWhenTokenIsInCookie() throws Exception {
+        var req = HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+"/api/v1/me"))
+                .header("Cookie","access_token="+token())
+                .header("X-School-Id",SCHOOL_A.toString()).build();
+        verifyResponse("/api/v1/me","get",401,http.send(req,HttpResponse.BodyHandlers.ofString()));
+    }
+
+    @Test void rejectsMissingSelectionAndReplacesCallerCorrelation() throws Exception {
+        UUID supplied = UUID.randomUUID();
+        var req = HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+"/api/v1/me"))
+                .header("Authorization","Bearer "+token())
+                .header("X-Correlation-ID",supplied.toString()).build();
+        var seen = new HashSet<String>();
+        for (int i=0; i<2; i++) {
+            var response = http.send(req,HttpResponse.BodyHandlers.ofString());
+            verifyResponse("/api/v1/me","get",400,response);
+            String id = response.headers().firstValue("X-Correlation-ID").orElseThrow();
+            assertNotEquals(supplied.toString(),id);
+            assertTrue(seen.add(id));
+        }
+    }
+
+    @Test void foreignPathCannotBeOverriddenBySchoolHeader() throws Exception {
+        String foreign = path(SCHOOL_B)+"/settings";
+        String owner = LOCAL.token(SUBJECT_B,c -> {});
+        var before = request(owner,foreign,null,null);
+        assertEquals(200,before.statusCode());
+        var settings = json.readTree(before.body());
+        String body = "{\"displayName\":\"Private canary\",\"version\":"+settings.get("version")+"}";
+        for (String change : Arrays.asList(null,body)) {
+            var denied = request(token(),foreign,SCHOOL_A,change);
+            verifyResponse("/api/v1/schools/{school}/settings",change==null ? "get" : "put",403,denied);
+            assertFalse(denied.body().contains(settings.get("displayName").asString()));
+            assertFalse(denied.body().contains("Private canary"));
+            assertFalse(denied.body().contains(SCHOOL_B.toString()));
+        }
+        assertEquals(before.body(),request(owner,foreign,null,null).body());
+    }
+
+    @Test void scopesCatalogAndSectionParentsInBothDirections() throws Exception {
+        String a = token(), b = LOCAL.token(SUBJECT_B,c -> {});
+        for (boolean first : List.of(true,false)) {
+            String bearer = first ? a : b;
+            String own = path(first ? SCHOOL_A : SCHOOL_B)+"/classes/";
+            String other = path(first ? SCHOOL_B : SCHOOL_A)+"/classes/";
+            UUID ownClass = id(first ? 401 : 402), foreignClass = id(first ? 402 : 401);
+            var list = request(bearer,own+ownClass+"/sections",null,null);
+            assertEquals(200,list.statusCode());
+            assertEquals(ownClass.toString(),json.readTree(list.body()).get(0).get("classId").asString());
+            var hidden = request(bearer,own+foreignClass+"/sections",null,null);
+            assertEquals(200,hidden.statusCode());
+            assertEquals("[]",hidden.body());
+            var forbidden = request(bearer,other+foreignClass+"/sections",null,null);
+            assertEquals(403,forbidden.statusCode());
+            assertFalse(forbidden.body().contains(foreignClass.toString()));
+        }
+    }
+
+    @Test void enforcesPaginationBoundsOnEveryCatalog() throws Exception {
+        String bearer = token();
+        for (String suffix : List.of("/academic-years","/classes","/classes/"+id(401)+"/sections")) {
+            String url = path(SCHOOL_A)+suffix+"?";
+            var edge = request(bearer,url+"page=10000&size=100",null,null);
+            assertEquals(200,edge.statusCode());
+            assertEquals("[]",edge.body());
+            for (String bad : List.of("page=-1","page=10001","size=0","size=101","page=oops")) {
+                var result = request(bearer,url+bad,null,null);
+                assertEquals(400,result.statusCode(),suffix+" "+bad);
+                assertEquals("BAD_REQUEST",json.readTree(result.body()).get("code").asString());
+            }
+        }
+    }
+
+    @Test void validatesSettingsBoundariesBeforeChangingState() throws Exception {
+        String url = path(SCHOOL_A)+"/settings", bearer = token();
+        var before = request(bearer,url,null,null);
+        long version = json.readTree(before.body()).get("version").asLong();
+        String limit = "x".repeat(120);
+        for (String invalid : List.of("{\"version\":"+version+"}", "{\"displayName\":\"x\"}",
+                "{\"displayName\":\""+limit+"x\",\"version\":"+version+"}", "{\"version\":")) {
+            var response = request(bearer,url,null,invalid);
+            verifyResponse("/api/v1/schools/{school}/settings","put",400,response);
+            assertFalse(response.body().contains(limit));
+        }
+        assertEquals(before.body(),request(bearer,url,null,null).body());
+        var accepted = request(bearer,url,null,"{\"displayName\":\""+limit+"\",\"version\":"+version+"}");
+        assertEquals(200,accepted.statusCode());
+        assertEquals(limit,json.readTree(accepted.body()).get("displayName").asString());
+    }
+
+    @Test void competingSettingsWritesHaveOneWinnerAndOneAudit() throws Exception {
+        String url = path(SCHOOL_A)+"/settings", bearer = token();
+        long version = json.readTree(request(bearer,url,null,null).body()).get("version").asLong();
+        var requests = new ArrayList<java.util.concurrent.CompletableFuture<HttpResponse<String>>>();
+        for (String name : List.of("Candidate One","Candidate Two")) {
+            String body = "{\"displayName\":\""+name+"\",\"version\":"+version+"}";
+            var req = HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+url))
+                    .timeout(java.time.Duration.ofSeconds(15))
+                    .header("Authorization","Bearer "+bearer).header("Content-Type","application/json")
+                    .PUT(HttpRequest.BodyPublishers.ofString(body)).build();
+            requests.add(http.sendAsync(req,HttpResponse.BodyHandlers.ofString()));
+        }
+        var results = requests.stream().map(java.util.concurrent.CompletableFuture::join).toList();
+        assertEquals(List.of(200,409),results.stream().map(HttpResponse::statusCode).sorted().toList());
+        for (var result : results) {
+            UUID correlation = UUID.fromString(result.headers().firstValue("X-Correlation-ID").orElseThrow());
+            int count = access.read(SUBJECT_A,SCHOOL_A,m -> jdbc.sql(
+                    "SELECT count(*) FROM finance.audit_logs WHERE correlation_id=?")
+                    .param(correlation).query(Integer.class).single());
+            assertEquals(result.statusCode()==200 ? 1 : 0,count);
+            if (result.statusCode()==200) {
+                assertEquals(version+1,json.readTree(result.body()).get("version").asLong());
+                assertEquals(result.body(),request(bearer,url,null,null).body());
+            }
+        }
+    }
+
+    @Test void clearsAllScopeKeysAfterServiceCommitRollbackAndDenial() throws Exception {
+        String pid;
+        try (var c = pool.getConnection()) { pid = scalar(c,"SELECT pg_backend_pid()"); }
+        access.read(SUBJECT_A,SCHOOL_A,m -> m.schoolId());
+        assertScopeCleared(pid);
+        assertThrows(IllegalArgumentException.class,() -> access.write(SUBJECT_B,SCHOOL_B,m -> {
+            assertEquals(SCHOOL_B,jdbc.sql("SELECT school_id FROM finance.school_settings").query(UUID.class).single());
+            throw new IllegalArgumentException("synthetic rollback");
+        }));
+        assertScopeCleared(pid);
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> access.read(SUBJECT_A,SCHOOL_B,m -> m));
+        assertScopeCleared(pid);
+    }
+
+    private void assertScopeCleared(String pid) throws SQLException {
+        try (var c = pool.getConnection()) {
+            assertEquals(pid,scalar(c,"SELECT pg_backend_pid()"));
+            for (String key : List.of("app.subject","app.request_school","app.school_id")) {
+                assertNull(scalar(c,"SELECT nullif(current_setting(?,true),'')",key));
+            }
+            assertEquals("0",scalar(c,"SELECT count(id) FROM finance.school_memberships"));
+            assertEquals("0",scalar(c,"SELECT count(*) FROM finance.school_settings"));
+        }
+    }
     private JsonNode contract() throws Exception {
         return json.readTree(java.nio.file.Path.of("docs/openapi.json").toFile());
     }
