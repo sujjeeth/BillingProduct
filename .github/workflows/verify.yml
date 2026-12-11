@@ -22,14 +22,25 @@ jobs:
           sh ./mvnw -B -ntp clean verify
           python3 ops/check-reports.py
           python3 ops/test-gates.py
+          python3 -B ops/test-scan-evidence.py
       - name: Verify disposable PostgreSQL scenarios
         shell: pwsh
         run: ./docs/architecture/probes/run.ps1
-      - name: Test constrained runtime and scan source, history, dependencies and image
+      - name: Build and test constrained runtime
         run: |
-          docker build -t schoolbilling-stage2:verify .
+          docker build --pull --no-cache -t schoolbilling-stage2:verify .
           python3 ops/smoke.py
-          python3 ops/scan.py
+      - name: Scan source, history, dependencies and runtime
+        id: scan
+        run: python3 ops/scan.py
+      - name: Retain sanitized security evidence
+        if: ${{ !cancelled() && steps.scan.outcome != 'skipped' && steps.scan.outcome != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: security-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: target/security-evidence.json
+          retention-days: 14
+          if-no-files-found: error
       - name: Record artifact identity
         run: |
           sha256sum target/*.jar target/classes/META-INF/sbom/application.cdx.json > target/SHA256SUMS
