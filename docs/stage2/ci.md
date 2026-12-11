@@ -1,12 +1,65 @@
 # Build and release checks
 
-Follow [local verification](../../README.md) with JDK 21, Python 3.9+, Docker Linux and an online Maven wrapper. The wrapper pins Maven 3.9.11 with a SHA-256 verified against the Central ZIP and its SHA-512. The build fixes the output timestamp, disables random BOM serials and uses UTC. Compare two clean outputs on an identical toolchain before claiming byte reproducibility.
+Follow [local verification](../../README.md) with JDK 21, Python 3.9+, curl, Docker Linux and an online Maven wrapper. The build fixes the output timestamp, disables random BOM serials and uses UTC. Compare two clean outputs on an identical toolchain before claiming byte reproducibility.
 
-The [workflow](../../.github/workflows/verify.yml) runs push and pull_request on a fresh GitHub-hosted VM. It grants contents read only, disables persisted Git credentials and shared build caches, and uses no deployment secrets or privileged trigger. Testcontainers needs a disposable Docker daemon. Keep untrusted jobs off persistent runners and away from internal networks. Never promote PR artifacts. Official checkout v4.2.2, setup-java v4.7.1 and upload-artifact v4.6.2 were resolved against their upstream Git tags. Review dependency and action upgrades by immutable digest.
+The [workflow](../../.github/workflows/verify.yml) runs push and pull_request on a fresh Ubuntu 24.04 GitHub-hosted VM. It grants contents read only, disables persisted Git credentials and shared build caches, and uses no deployment secrets or privileged trigger. Testcontainers needs a disposable Docker daemon. Keep untrusted jobs off persistent runners and away from internal networks. Never promote PR artifacts.
+
+## Maven bootstrap and recovery
+
+Three first attempts failed fetching the Maven 3.9.11 ZIP before Maven started. See [48819644905](https://github.com/sujjeeth/BillingProduct/actions/runs/48819644905/attempts/1), [48819633738](https://github.com/sujjeeth/BillingProduct/actions/runs/48819633738/attempts/1) and [48362128545](https://github.com/sujjeeth/BillingProduct/actions/runs/48362128545/attempts/1). Wrapper 3.3.4 uses the [only-script distribution](https://maven.apache.org/wrapper/). On a cold Ubuntu runner it prefers quiet wget. A failed wget exits without trying curl. Its defaults provide no project-controlled retry budget or status diagnostics. Windows uses WebClient. Neither generated script rehashes an existing extracted installation. The logs cannot distinguish DNS, TLS, rate limits, incomplete transfers or a repository outage.
+
+[bootstrap_maven.py](../../ops/bootstrap_maven.py) runs before the build. It accepts only the reviewed [wrapper configuration](../../.mvn/wrapper/maven-wrapper.properties) and an empty, absolute MAVEN_USER_HOME. It downloads the official [Central ZIP](https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.11/apache-maven-3.9.11-bin.zip) over HTTPS with curl configuration files and redirects disabled. It logs only attempt, curl exit code, numeric HTTP status and delay on transfer failure. Each of four attempts allows 10 seconds to connect and 90 seconds total, with 2, 4 and 8 seconds between attempts (374 seconds maximum transfer and backoff budget). Only selected transport errors and HTTP 408, 429, 500, 502, 503 and 504 retry. Each attempt starts with an empty destination. Certificate errors, redirects, unexpected content and checksum failures stop immediately.
+
+The two pins cover the same ZIP bytes. Check [Apache's independent archive checksum](https://archive.apache.org/dist/maven/maven-3/3.9.11/binaries/apache-maven-3.9.11-bin.zip.sha512) against [Central's checksum](https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.11/apache-maven-3.9.11-bin.zip.sha512) when updating. The build never downloads a replacement trust value.
+
+- Apache SHA-512 `03e2d65d4483a3396980629f260e25cac0d8b6f7f2791e4dc20bc83f9514db8d0f05b0479e699a5f34679250c49c8e52e961262ded468a20de0be254d8207076`
+- Wrapper SHA-256 `0d7125e8c91097b36edb990ea5934e6c68b4440eef4ea96510a0f6815e7eeadb`
+
+The helper extracts the verified bytes in private staging and renames the complete tree into the wrapper's URL-derived location on the same filesystem. The Unix script uses a 32-bit hash and Windows uses SHA-256 of the URL. Those keys select a directory. The content hashes verify ZIP integrity against reviewed pins. Review the location calculation and both launchers whenever upgrading the wrapper. CI runs the wrapper version check, exports the fresh home to subsequent steps including Flyway and provenance, then runs clean verify once. There are no application retries.
+
+No shared distribution, dependency or JDK cache is restored or published. Faster cold starts would come with a trust boundary for writable plugin and executable content. A PR cannot populate a cache for a trusted run here. A fresh hosted runner resolves dependencies as usual. Local Maven can still use its normal dependency repository. The isolated home controls the wrapper distribution only. Trivy continues to fetch both databases in a new volume.
+
+### Reproduce the bootstrap on Windows
+
+Use a fresh PowerShell session from the repository root. Run the checks below before the remaining [QA steps](../qa/README.md). Keep this session for the smoke test. Close it afterward and discard only that dedicated temporary directory. Ordinary direct wrapper commands retain their original local cache behavior.
+
+```powershell
+python -B ops/test-bootstrap.py
+if ($LASTEXITCODE) { throw 'Bootstrap tests failed' }
+$env:MAVEN_USER_HOME = Join-Path $env:TEMP ("schoolbilling-" + [guid]::NewGuid())
+python -B ops/bootstrap_maven.py
+if ($LASTEXITCODE) { throw 'Bootstrap failed' }
+.\mvnw.cmd -v
+if ($LASTEXITCODE) { throw 'Wrapper check failed' }
+.\mvnw.cmd -B -ntp clean verify
+if ($LASTEXITCODE) { throw 'Build failed' }
+python ops/check-reports.py
+if ($LASTEXITCODE) { throw 'Report validation failed' }
+python ops/test-gates.py
+if ($LASTEXITCODE) { throw 'Gate self-test failed' }
+python -B ops/test-scan-evidence.py
+if ($LASTEXITCODE) { throw 'Evidence self-test failed' }
+```
+
+On Ubuntu use `export MAVEN_USER_HOME="$(mktemp -d)"`, `python3` and `sh ./mvnw` as in the workflow. After an interruption use a new empty directory. Never point the bootstrap at your regular .m2 folder. On exhaustion check Central availability, DNS, outbound HTTPS and rate limits using the recorded codes. On any digest mismatch stop, compare the reviewed release sources and investigate interception or a wrong version. Do not change a pin to match an unexplained download. Investigate test, migration and scanner failures in their own steps.
+
+## GitHub Actions runtime
+
+All four action invocations use full upstream release commits. GitHub release tags, Git refs and the pinned action manifests were checked on 11 December 2026. Each manifest declares Node 24. Use the hosted runner with current Node 24 support. Review the relevant inputs and runtime on each update.
+
+| Action | Previous | Selected release and commit | Preserved settings |
+|---|---|---|---|
+| checkout | v4.2.2 | [v7.0.1](https://github.com/actions/checkout/releases/tag/v7.0.1) · [3d3c42e5aac5ba805825da76410c181273ba90b1](https://github.com/actions/checkout/blob/3d3c42e5aac5ba805825da76410c181273ba90b1/action.yml) | Full history, no credential persistence |
+| setup-java | v4.7.1 | [v6.3.0](https://github.com/actions/setup-java/releases/tag/v6.3.0) · [d1374f8ac74474200d16ef8ecee22c7ae7a51880](https://github.com/actions/setup-java/blob/d1374f8ac74474200d16ef8ecee22c7ae7a51880/action.yml) | Temurin 21, no settings overwrite, no shared cache |
+| upload-artifact | v4.6.2 | [v7.0.2](https://github.com/actions/upload-artifact/releases/tag/v7.0.2) · [cf430e030ddbb5b0abf93d22962f4752f3646cd9](https://github.com/actions/upload-artifact/blob/cf430e030ddbb5b0abf93d22962f4752f3646cd9/action.yml) | Required files, 14 days for sanitized evidence and 7 days for verified assets |
+
+## Verification gates
 
 The clean job requires the named Maven cases, XML counters, test outcomes, CycloneDX inventory and PostgreSQL scenarios. The negative fixture harness tests missing reports, missing tests, skipped cases, inconsistent totals, errors, failures and a missing inventory. Containers must pass constrained startup and shutdown. The scan job uses a pinned Trivy image without a Docker socket mount. It checks the checkout, fetched Git text history in Actions, Java inventory, OS and application image. Any secret, HIGH/CRITICAL vulnerability, missing report, missing inventory or scanner error blocks the job. Keep raw scan reports private. A clean scan covers its scanner scope and database snapshot.
 
 Retain the verified JAR, inventory, SHA256SUMS and unsigned repository, commit, run, toolchain and image identity. Recompute hashes from the original checkout paths before promotion. A separate reviewed trusted release workflow must sign attestations and verify the originating repository, protected ref and digest before deployment.
+
+Use a clean checkout for release comparisons. Git-ignored files under `src/main/resources` can enter the JAR even when Git status is clean. Check `git ls-files --others --ignored --exclude-standard -- src/main/resources` before building locally. Keep private values outside the resource tree and never substitute a developer JAR for the verified artifact.
 
 ## Diagnosing a blocked container build
 

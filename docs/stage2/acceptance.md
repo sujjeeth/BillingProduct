@@ -1,5 +1,27 @@
 # Stage 2 acceptance and security control matrix
 
+## S1 · CI reliability · 11 December 2026
+
+Local review covers the uncommitted changes on `fix/ci-maven-reliability` based on `87d68608fd18b27e2b66ce6c1ee1e41c0e2a9c35`. The remote backend matched at inspection and includes PRs #1 and #2. The 37-test rows below describe earlier runs. The [merged QA baseline](../qa/foundation-acceptance.md) has 46 mandatory cases. See [CI procedures](ci.md) for incident links, verified pins, cache policy, reproduction and recovery.
+
+| Check | Local evidence |
+|---|---|
+| Distribution | The 9,278,421-byte Central ZIP matched Apache's archived SHA-512 and the existing SHA-256 pin. Fresh Windows and Ubuntu homes both launched Maven 3.9.11. |
+| Bootstrap | All 10 tests passed on Windows with Python 3.13 and Ubuntu 24.04 with Python 3.12. The local Ubuntu container ran the workflow bootstrap block with LF line endings and a failing wget sentinel. Two wrapper version calls used the same verified home. |
+| Clean verification | Windows Java 21.0.11 passed ArchitectureTest 3, HostedAuthTest 1, MoneyTest 4, DeploymentTest 2 and FoundationIT 36. Total 46 with zero errors, failures or skips. A separate temporary project with one deliberately failing JUnit test returned exit 1. |
+| Gates | Named report checker passed with 153 CycloneDX components. All 8 report fixtures and 2 security evidence tests passed. actionlint 1.7.12 reported no workflow errors. |
+| Database | 21 business assertions and 2/2 concurrent transactions passed. Zero failed transactions. Remaining balances were 20.00 and 100.00. |
+| API | Separate PostmanRun passed 37 Newman requests and 111 assertions with zero failures. The launcher is outside the 46-test total. |
+| Runtime | The pull and no-cache build passed. Smoke checks passed for migration, six isolation assertions, UID/GID 10001, restricted read-only runtime, probes, outage and recovery, log redaction, packaged JAR identity and graceful shutdown. |
+| Empty cache | A second clean verification started with empty Maven distribution and dependency directories in a temporary source copy. All 46 mandatory tests and the named report checker passed. Its independently built image passed the same smoke assertions. |
+| Security scans | Both images passed with Trivy 0.77.0 and separately refreshed databases. Each scan reported zero source, history and image secrets, zero HIGH/CRITICAL dependency findings, and image counts of 0 CRITICAL, 0 HIGH, 65 MEDIUM, 12 LOW and 6 UNKNOWN. |
+
+The normal checkout JAR had SHA-256 `41175e62632dcd1d0d096f39d7850ea238095a08c697f49d866f2f6461919ba6`. The clean-source JAR had SHA-256 `37cdcceb0b1a7dd1769310bc5a1a7e4848631d56b15dca080947c1daf61cec0a`. The developer JAR included one extra Git-ignored resource, `application-local.properties`, containing a pool-name setting. Every shared ZIP entry had identical content. Both SBOMs had SHA-256 `ea4465acff8fa8223b441850cde628466dde468f0c8519dc1cdd7e036f85bce3`.
+
+The sanitized local reports in `target/security-evidence.json` and `target/s1-cold-evidence.json` identify the developer and clean-source image configs beginning `4005d86e454d` and `dc9a9edc804b` respectively. Both used the vulnerability database updated at 13:30 UTC and the Java database updated at 01:00 UTC on 11 December. Trivy warned about POM version inference, unsupported supplementary hashes and severity selection from other vendors. The resolved CycloneDX inventory and required OS and JAR scans completed. Review the 83 lower or unknown image findings during base-image maintenance.
+
+**Hosted acceptance is pending.** After authorized publication, inspect the new commit's push and PR runs. Require a successful foundation job on the first attempt, Node 24 actions without Node 20 warnings, Java 21 and the verified Maven 3.9.11 home. Confirm one clean verification invocation, all required XML, database and runtime checks, fresh Trivy timestamps, no blocking findings, sanitized evidence retained for 14 days and verified outputs with matching hashes and provenance for 7 days. A failed scan must still block verified artifacts and retain sanitized evidence. Never promote a PR build.
+
 ## Container security incident · 9 December 2026
 
 The published `backend-dhanusri` foundation job at `a2eec44a67773c9c5ee7d74c21c7b30436fcf659` failed its image gate with 161 findings, including four HIGH, and zero image secrets. Source, fetched history and dependency scans passed. The hosted log gives counts and image identity. The run retained no scanner artifact. [Failed GitHub job](https://github.com/sujjeeth/BillingProduct/actions/runs/48356405686/job/148490707928)
