@@ -2,7 +2,7 @@
 
 **READY for the next implementation gate.** This decision accepts the database and security design for staged implementation. It gives no authorization to process real school records, activate banking, purchase services or deploy to production.
 
-The figures below describe the original conditional review. The [final audit](foundation-audit.md) records the revised catalog, rerun tests and outstanding gates.
+The figures and gates below record the historical Phase 1.3 review. The [current S2.1 catalog](catalog-review.md) supersedes its banking proposal. The [final audit](foundation-audit.md) records the revised catalog, rerun tests and outstanding gates.
 
 ## Initial acceptance evidence
 
@@ -28,5 +28,5 @@ The first disposable setup attempt encountered a PostgreSQL trigger-name syntax 
 - **Owner with accountant:** approve fee recognition, chart and opening trial balance, concessions/refunds, treatment of dishonoured cheques, fiscal-year defaults and payroll/statutory handling before financial posting.
 - **Owner with participating schools:** confirm the authorized correspondent, independent recovery and cooling-off rules, high-risk step-up thresholds, close/reopen exceptions, receipt numbering and approved principal/correspondent recipients.
 - **Integration inputs:** the master plan and current API were available; the 17 referenced frontend specs and original DF-01–DF-12 directive were unavailable. Obtain them for interface parity and directive traceability. DurableFlow also needs verified reuse rights, pinned revision, hosted CI, tenant adaptation and crash-safe submission. No provider or banking entitlement has been validated.
-- **Operational release gates:** qualified Indian legal/privacy and accounting review, retention terms, bank/provider eligibility, production-like Supabase privileges/extension/TLS tests, independent security review, restore and workload tests. Recovery targets require measured evidence and an approved budget.
+- **Operational release gates:** qualified Indian legal/privacy and accounting review, retention terms, manual bank mandate and account scope, production-like Supabase privileges/extension/TLS tests, independent security review, restore and workload tests. Recovery targets require measured evidence and an approved budget.
 - **Next phase:** perform the master plan's Stage 2 foundation gap check against the existing V1 implementation, then implement Stage 3 permissions and independently verified contact/approval migrations in small slices. Ratify financial policies before Stage 4 ledger commands.

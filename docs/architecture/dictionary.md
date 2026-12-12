@@ -6,7 +6,7 @@ Target physical design for PostgreSQL 17. The nine V1 tables are explicitly labe
 
 Every table has `id uuid PRIMARY KEY DEFAULT gen_random_uuid()` and `created_at timestamptz NOT NULL DEFAULT now()`. Every table except schools, app_users, actor_identities and platform_operators also has `school_id uuid NOT NULL REFERENCES schools(id)`, `UNIQUE(school_id,id)`, forced RLS and no cascading deletes. Those common columns are part of each entry. All unmarked columns are NOT NULL with no default. A trailing ? means NULL is permitted, default NULL. An equals sign gives the only other default. A field written `column→table` is a uuid FK using (school_id,column) to (school_id,id) for tenant targets and (column) to (id) for global targets. Repeated references to immutable historical rows survive retirement. FK actions default to NO ACTION. Parent pointers use the same tenant rule.
 
-`money2` denotes PostgreSQL numeric(19,2) with a finite-value constraint. The input interface takes an unscaled numeric or decimal string and checks exact paise **before** assignment to typmod, which would otherwise round. Reject NaN and out-of-range values. Money defaults to INR unless a bank observation specifies currency. Reject unsupported currencies before matching. Signed balances may be negative. Amounts described as positive must be greater than zero. BigDecimal computations use exact decimal arithmetic.
+`money2` denotes PostgreSQL numeric(19,2) with a finite-value constraint. The input interface takes an unscaled numeric or decimal string and checks exact paise **before** assignment to typmod, which would otherwise round. Reject NaN and out-of-range values. Manual observations require INR. Negative observations require the scoped authorized overdraft policy for that date. Amounts described as positive must be greater than zero. BigDecimal computations use exact decimal arithmetic.
 
 U and I denote UNIQUE and B-tree indexes prefixed with school_id. G-U and G-I omit the prefix. U() means UNIQUE(school_id). “WHERE present” means IS NOT NULL on the indicated field. Create a referencing-side index for each FK if an existing index lacks that leading column sequence. For the global school FK a tenant-prefixed unique index suffices. Identity bootstrap must also support subject-first lookup. Case-normalized uniqueness or prefix search uses an explicitly chosen deterministic collation and normalization policy, fixed before import. Use qualified schema names for functions/operators in migrations.
 
@@ -362,8 +362,8 @@ Authorized correcting operation. Module **accounting**. Access **L**, retention 
 
 Canonical intent and replayable result. Module **accounting**. Access **L**, retention **F**.
 
-- **Columns** `actor_id→school_memberships, operation text, key uuid, request_hash bytea, event_id→financial_events?, response jsonb?, status text`.
-- **Keys, indexes and rules** U(actor_id,operation,key); canonical digest length 32; enforce result when DONE.
+- **Columns** `actor_id→school_memberships?, contact_id→management_contacts?, session_binding bytea?, operation text, key uuid, request_hash bytea, event_id→financial_events?, response jsonb?, status text`.
+- **Keys, indexes and rules** Require exactly one principal. U(actor_id,operation,key) for accountants. U(contact_id,session_binding,operation,key) for restricted attempts. Require session_binding when contact_id is present and forbid it on accountant receipts. Use protected version/session binding and fresh authority for receipt recovery. Enforce digest length 32 and a typed result when DONE.
 - **Lifecycle** Within write transaction CLAIMED → DONE; rollback removes claim.
 
 ### internal_transfers
@@ -378,24 +378,24 @@ Movement between two school accounts. Module **cashbank**. Access **L**, retenti
 
 Versioned opening or closing statement. Module **dailyoperations**. Access **L**, retention **F**.
 
-- **Columns** `day_id→financial_days, kind text, revision int, predecessor_id→day_statements?, cutoff bigint, submitted_by→school_memberships, request_id→approval_requests, state text, opening_event_id→financial_events?`.
-- **Keys, indexes and rules** U(day_id,kind,revision); U(request_id); OPENING/CLOSING; preceding accepted closing required for opening except approved bootstrap.
+- **Columns** `day_id→financial_days, kind text, revision int, predecessor_id→day_statements?, cutoff bigint, submitted_by→school_memberships, request_id→approval_requests, state text, coverage_digest bytea, exception_decision_id→approval_decisions?, exception_reason text?, opening_event_id→financial_events?`.
+- **Keys, indexes and rules** U(day_id,kind,revision); U(request_id); OPENING/CLOSING; preceding accepted closing required for opening except approved bootstrap. A closing exception must bind exact day, statement revision, cutoff, coverage and discrepancy set, reason and independent decision.
 - **Lifecycle** SUBMITTED → APPROVED/REJECTED; new immutable revision per resubmission.
 
 ### balance_snapshots
 
 Per-account expected and independently observed balance. Module **dailyoperations**. Access **L**, retention **F**.
 
-- **Columns** `statement_id→day_statements, account_id→financial_accounts, expected money2, observed money2, observation_at timestamptz, reason text?`.
-- **Keys, indexes and rules** U(statement_id,account_id); signed amounts; discrepancy derived as observed−expected; reason required if different.
+- **Columns** `statement_id→day_statements, account_id→financial_accounts, expected money2, observed money2?, observation_at timestamptz?, slot_id→bank_observation_slots?, observed_revision_id→bank_observation_revisions?, coverage text, digest bytea, reason text?`.
+- **Keys, indexes and rules** U(statement_id,account_id); signed amounts; discrepancy derived as observed−expected; reason required if different. For a bank account freeze the closing/opening slot, effective revision or explicit gap and approval/coverage evidence at cutoff. For a cash count retain its independent source. No amount for a missing or unavailable observation.
 - **Lifecycle** Freeze with statement.
 
 ### reconciliation_records
 
 Investigated discrepancy. Module **dailyoperations**. Access **L**, retention **F**.
 
-- **Columns** `snapshot_id→balance_snapshots, opened_by→school_memberships, disposition text?, decision_id→approval_decisions?, adjustment_id→financial_events?, status text`.
-- **Keys, indexes and rules** I(status,id); one open case per snapshot; adjustment event matches approved correction.
+- **Columns** `snapshot_id→balance_snapshots?, observed_revision_id→bank_observation_revisions?, book_cutoff bigint, opened_by→school_memberships, disposition text?, decision_id→approval_decisions?, adjustment_id→financial_events?, status text`.
+- **Keys, indexes and rules** I(status,id); require snapshot or revision, validate any pair against the same account. One open case per comparison of account, evidence and cutoff; adjustment event matches approved correction.
 - **Lifecycle** OPEN → INVESTIGATING → RESOLVED/APPROVED_EXCEPTION.
 
 ## Income, payables and payroll
@@ -566,16 +566,16 @@ Purpose and permitted recipient. Module **approvalnotification**. Access **Q**, 
 
 Request lineage and current decision candidate. Module **approvalnotification**. Access **Q**, retention **A**.
 
-- **Columns** `kind text, requested_by→school_memberships, current_version int, status text`.
-- **Keys, indexes and rules** I(status,created_at,id); current_version>0; current version must exist at commit.
+- **Columns** `kind text, requested_by→school_memberships, current_version int, status text, cancellation_reason_cipher bytea?, closed_at timestamptz?`.
+- **Keys, indexes and rules** I(status,created_at,id); current_version>0; current version must exist at commit. Require a protected reason on cancellation by the authorized requester and a closing instant on terminal states.
 - **Lifecycle** PENDING → APPROVED/REJECTED/EXPIRED/CANCELLED; revision invalidates old token.
 
 ### approval_versions
 
 Immutable details displayed and signed. Module **approvalnotification**. Access **Q**, retention **A**.
 
-- **Columns** `request_id→approval_requests, version_no int, requested_by→school_memberships, target_kind text, target_id uuid, target_revision bigint, contact_id→management_contacts, destination_id→contact_destinations, decision_payload jsonb, impact money2, digest bytea, expires_at timestamptz`.
-- **Keys, indexes and rules** U(request_id,version_no); digest length 32; validate typed target, actor, destination ownership and financial impact; expires_at>created_at.
+- **Columns** `request_id→approval_requests, version_no int, requested_by→school_memberships, target_kind text, target_id uuid, target_revision bigint, contact_id→management_contacts, destination_id→contact_destinations, terms_schema text, requester_person_id→actor_identities, contact_generation bigint, decision_payload jsonb, impact money2?, digest bytea, expires_at timestamptz`.
+- **Keys, indexes and rules** U(request_id,version_no); digest length 32; validate typed target, actor, destination ownership and financial impact; expires_at>created_at. Bank proposals carry null accounting impact. Require the exact versioned bank envelope and requester/contact proof binding.
 - **Lifecycle** Append immutable version before challenge; supersede by new version.
 
 ### approval_tokens
@@ -606,75 +606,107 @@ Decision-bound OTP verifier. Module **approvalnotification**. Access **Q**, rete
 
 Independent decision evidence. Module **approvalnotification**. Access **Q**, retention **A**.
 
-- **Columns** `version_id→approval_versions, contact_id→management_contacts, challenge_id→approval_challenges, decision text, decided_at timestamptz=now(), evidence_hash bytea`.
-- **Keys, indexes and rules** U(version_id); U(challenge_id); reconstruct version, recipient, action and actor separation under lock.
+- **Columns** `version_id→approval_versions, contact_id→management_contacts, challenge_id→approval_challenges, decision text, decided_at timestamptz=now(), evidence_hash bytea, rejection_reason_cipher bytea?, correlation_id uuid`.
+- **Keys, indexes and rules** U(version_id); U(challenge_id); reconstruct version, recipient, action and actor separation under lock. Require a protected nonblank reason for rejected observation verification. Forbid a rejection reason on approval.
 - **Lifecycle** Append on verified decision; final.
 
 ### approval_applications
 
 Execution record independent of decision. Module **approvalnotification**. Access **L**, retention **A**.
 
-- **Columns** `decision_id→approval_decisions, state text, event_id→financial_events?, applied_at timestamptz?, result_code text?`.
-- **Keys, indexes and rules** U(decision_id); U(event_id) WHERE present; only approved decision eligible. For a single financial award APPLIED requires its event. For a bulk academic transition the approved run is the unique typed target and its item receipts bind each bounded child effect. APPLIED requires all authorized items resolved. Partial progress remains visible through the run.
+- **Columns** `decision_id→approval_decisions, state text, event_id→financial_events?, bank_slot_id→bank_observation_slots?, bank_review_id→bank_observation_reviews?, applied_at timestamptz?, result_code text?`.
+- **Keys, indexes and rules** U(decision_id). U(event_id) WHERE present. U(bank_review_id) WHERE present. Only approved decisions are eligible. For bank APPLIED require exactly the authorized typed slot or review result and null event_id. Require one effective consumption per approved target transition across lineages. For a single financial award APPLIED requires its event. For a bulk academic transition the approved run is the unique typed target and its item receipts bind each bounded child effect. APPLIED requires all authorized items resolved. Partial progress remains visible through the run.
 - **Lifecycle** PENDING → APPLIED/STALE/FAILED; controlled retry on transient error.
 
-## Bank evidence and matching
+## Manual observations and corrections
 
-### bank_connections
+### bank_account_permissions
 
-Account-specific provider binding. Module **cashbank**. Access **B**, retention **B**.
+Tenant-account scope for the existing membership operation grant. Module **tenant**. Access **O**, retention **A**.
 
-- **Columns** `account_id→financial_accounts, provider_code text, provider_account_hmac bytea, secret_ref text?, entitlement_digest bytea, state text`.
-- **Keys, indexes and rules** U(provider_code,provider_account_hmac); only BANK account; opaque vault reference; verify explicit read scope at connection and sync.
-- **Lifecycle** PENDING → ACTIVE → SUSPENDED/REVOKED; unknown entitlement disables reads.
+- **Columns** `permission_id→membership_permissions, account_id→financial_accounts, valid_from timestamptz, revoked_at timestamptz?`.
+- **Keys, indexes and rules** U(permission_id,account_id) while live. Match the membership grant to this school, capability and BANK account at every read, write, replay and application.
+- **Lifecycle** Grant then revoke. Keep the original grant and issuer through its permission reference.
 
-### bank_consents
+### bank_observation_policies
 
-Auditable signatory authorization. Module **cashbank**. Access **B**, retention **A**.
+Effective-dated applicability, recording windows and overdraft authority per account. Module **dailyoperations**. Access **B**, retention **A**.
 
-- **Columns** `connection_id→bank_connections, provider_consent_hmac bytea, purpose text, granted_scopes text[], signed_evidence_id→documents, verified_by→platform_operators, starts_at timestamptz, expires_at timestamptz, revoked_at timestamptz?, max_syncs_per_day int, permitted_history_from date`.
-- **Keys, indexes and rules** U(connection_id,provider_consent_hmac); bounded interval; strictly allowlisted account/balance/transaction read scopes.
-- **Lifecycle** Verified → current → expired/revoked; renewal creates new consent.
+- **Columns** `account_id→financial_accounts, revision int, effective_from date, effective_to date?, school_timezone text, calendar_version text, windows jsonb, overdraft_allowed boolean, close_profile jsonb, reminder_bounds jsonb, policy_digest bytea, authority_ref text`.
+- **Keys, indexes and rules** U(account_id,revision). Disallow overlapping effective periods. Require a reviewed mandate, two distinct ordered windows, local calendar and explicit permitted late/close/reminder profile.
+- **Lifecycle** Publish immutable policy terms. A successor applies prospectively. Preserve the historical mandate.
 
-### bank_sync_runs
+### bank_observation_slots
 
-Versioned sync run and cursor. Module **cashbank**. Access **B**, retention **B**.
+Two expected slots per applicable school bank account/day. Module **dailyoperations**. Access **B**, retention **B**.
 
-- **Columns** `connection_id→bank_connections, consent_id→bank_consents, request_key uuid, cursor_in_cipher bytea?, cursor_out_cipher bytea?, as_of timestamptz?, generation bigint, state text, checkpoint_page int=0, updated_at timestamptz=now()`.
-- **Keys, indexes and rules** U(connection_id,request_key); one running per connection; check consent belongs to connection; bounded pages.
-- **Lifecycle** QUEUED → RUNNING → COMPLETE/PARTIAL/UNKNOWN/FAILED.
+- **Columns** `day_id→financial_days, account_id→financial_accounts, policy_id→bank_observation_policies, slot text, aggregate_version bigint, effective_revision_id→bank_observation_revisions?`.
+- **Keys, indexes and rules** U(day_id,account_id,slot). U(effective_revision_id) WHERE present. Accept MORNING or EVENING. Freeze roster and create the pair in the day transaction. Match policy account/date. Composite pointer must reference a revision of this slot.
+- **Lifecycle** Create as missing. Advance version on changes under lock. Only successful application may change the effective pointer.
 
-### bank_imports
+### bank_observation_drafts
 
-Immutable bank transaction identity and observation revision. Module **cashbank**. Access **B**, retention **B**.
+Editable pre-submission working copy. Module **dailyoperations**. Access **B**, retention **B**.
 
-- **Columns** `connection_id→bank_connections, run_id→bank_sync_runs, source_key bytea, revision int, booked_on date, value_on date?, signed_amount money2, currency char(3), narration_cipher bytea?, status text, payload_digest bytea`.
-- **Keys, indexes and rules** U(connection_id,source_key,revision); I(connection_id,booked_on,signed_amount,id); immutable payload per revision; capture duplicates/collisions for review.
-- **Lifecycle** PENDING → BOOKED/CORRECTED via new version; retain evidence.
+- **Columns** `slot_id→bank_observation_slots, editor_id→school_memberships, edit_version bigint, updated_at timestamptz=now(), amount money2?, observed_at timestamptz?, sealed_at timestamptz?`.
+- **Keys, indexes and rules** One unsealed draft per slot. Compare expected versions, check account authority and validate exact input scale before assignment.
+- **Lifecycle** Edit in place until sealed. Submit, seal and append revision in one transaction.
 
-### bank_balances
+### bank_observation_revisions
 
-Bank-reported balance at explicit cutoff. Module **cashbank**. Access **B**, retention **B**.
+Immutable submitted INR observation including corrected candidates. Module **dailyoperations**. Access **B**, retention **B**.
 
-- **Columns** `connection_id→bank_connections, run_id→bank_sync_runs, balance_kind text, as_of timestamptz, amount money2, currency char(3), digest bytea`.
-- **Keys, indexes and rules** U(connection_id,balance_kind,as_of,digest); kind AVAILABLE/BOOKED; same run connection, preserve revised observations.
-- **Lifecycle** Append; label stale if freshness threshold exceeded.
+- **Columns** `slot_id→bank_observation_slots, revision_no bigint, predecessor_id→bank_observation_revisions?, recorder_id→school_memberships, slot_authority_id→approval_applications, amount money2, observed_at timestamptz, submitted_at timestamptz, reason text?, correlation_id uuid`.
+- **Keys, indexes and rules** U(slot_id,revision_no). Exact authorized account/day/slot via immutable slot. Require APPLIED slot authorization and applicable late authorization where relevant. Same-slot predecessor only. Cross-slot source is linked by the change record. New proposals never overwrite earlier amounts.
+- **Lifecycle** Append once. Derive verified, rejected and superseded history from review, application and change evidence.
 
-### bank_matches
+### bank_observation_unavailability
 
-Proposed or human-confirmed match to book leg. Module **cashbank**. Access **B**, retention **F**.
+Dated evidence that the recorder could not obtain a balance. Module **dailyoperations**. Access **B**, retention **B**.
 
-- **Columns** `import_id→bank_imports, line_id→journal_lines, amount money2, reviewed_by→school_memberships?, state text, reason_code text?`.
-- **Keys, indexes and rules** U(import_id,line_id) WHERE state IN (SUGGESTED,CONFIRMED); positive; account, currency, sign and allocation caps checked under locks.
-- **Lifecycle** SUGGESTED → CONFIRMED/REJECTED; correction supersedes prior match with audit.
+- **Columns** `slot_id→bank_observation_slots, recorder_id→school_memberships, attempted_at timestamptz, reason text, correlation_id uuid`.
+- **Keys, indexes and rules** No amount column. Verify scoped authority. Multiple genuine attempts retain distinct command identities.
+- **Lifecycle** Append only. A later submitted balance preserves earlier evidence.
 
-### bank_import_exceptions
+### bank_observation_changes
 
-Unresolved identifier or changed evidence. Module **cashbank**. Access **B**, retention **B**.
+One typed correction proposal and its frozen source/destination baselines. Module **dailyoperations**. Access **B**, retention **B**.
 
-- **Columns** `run_id→bank_sync_runs, candidate_digest bytea, reason_code text, document_id→documents?, reviewed_by→school_memberships?, resolved_import_id→bank_imports?, state text, page_no int, row_no int`.
-- **Keys, indexes and rules** U(run_id,candidate_digest); reason bounded; preserve distinct ambiguous observations using page/row ordinal in digest.
-- **Lifecycle** OPEN → LINKED/DISTINCT/DISMISSED with audit and provenance.
+- **Columns** `source_slot_id→bank_observation_slots, destination_slot_id→bank_observation_slots, source_revision_id→bank_observation_revisions?, candidate_id→bank_observation_revisions, source_effective_id→bank_observation_revisions?, destination_effective_id→bank_observation_revisions?, requested_by→school_memberships, source_version bigint, destination_version bigint, reason text, historical boolean, correlation_id uuid`.
+- **Keys, indexes and rules** U(candidate_id). For an in-place change both slots agree. For a move require both scopes, exact baselines, vacant destination and destination authority. Candidate belongs to destination. Absent source revision only for authorized first historical entry. Store immutable terms and bind them to the review digest.
+- **Lifecycle** Append proposal. Derive outcome from review/application. Retain a successful move as evidence of the source disposition.
+
+### bank_observation_reservations
+
+Excludes competing pending corrections at either slot. Module **dailyoperations**. Access **B**, retention **B**.
+
+- **Columns** `slot_id→bank_observation_slots, change_id→bank_observation_changes, released_at timestamptz?`.
+- **Keys, indexes and rules** U(slot_id) WHERE released_at IS NULL. One live reservation for same-slot change, two for a move. Slot must be a named side of change. Release only under the proposal lock.
+- **Lifecycle** Reserve atomically at proposal. Release on terminal disposition or successful application. Preserve receipts on retry.
+
+### bank_observation_reviews
+
+Typed binding from one immutable approval version to one observation. Module **dailyoperations**. Access **B**, retention **A**.
+
+- **Columns** `revision_id→bank_observation_revisions, change_id→bank_observation_changes?, version_id→approval_versions, correlation_id uuid`.
+- **Keys, indexes and rules** U(version_id). Enforce target kind, revision, school and material digest. Change candidate must equal revision. One current review per candidate, enforced with request/version fencing.
+- **Lifecycle** Append on initial review, supersession or renewal. Decision/verifier/time and application come from approval records.
+
+### bank_change_closings
+
+Closed statements a historical correction would affect. Module **dailyoperations**. Access **B**, retention **F**.
+
+- **Columns** `change_id→bank_observation_changes, statement_id→day_statements, snapshot_id→balance_snapshots, statement_revision int, cutoff bigint, snapshot_digest bytea`.
+- **Keys, indexes and rules** U(change_id,snapshot_id). Validate exact finalized statement, account snapshot, revision, cutoff and digest. Freeze the complete sorted set, including source and destination where distinct.
+- **Lifecycle** Append immutable references before requesting approval.
+
+### bank_change_reports
+
+Exact finalized report revisions affected by a correction. Module **report**. Access **D**, retention **F**.
+
+- **Columns** `change_id→bank_observation_changes, snapshot_id→report_snapshots, report_revision int, document_digest bytea`.
+- **Keys, indexes and rules** U(change_id,snapshot_id). Resolve report run/revision and immutable document checksum. Recompute complete affected set before apply.
+- **Lifecycle** Append before review. Generate amendments only from approved, applied changes.
 
 ## Documents, reports and reliable delivery
 
@@ -690,8 +722,8 @@ Private immutable object version metadata. Module **document**. Access **D**, re
 
 Authorized report and reproducible cutoff. Module **report**. Access **D**, retention **F**.
 
-- **Columns** `kind text, from_on date, to_on date, filters jsonb, cutoff_seq bigint, revision int, requested_by→school_memberships, document_id→documents?, state text, filter_digest bytea`.
-- **Keys, indexes and rules** I(kind,to_on,id); U(document_id) WHERE present; to_on≥from_on; bounded filters; repeated requests may reference same authorized snapshot.
+- **Columns** `kind text, from_on date, to_on date, filters jsonb, cutoff_seq bigint, revision int, requested_by→school_memberships, document_id→documents?, predecessor_run_id→report_runs?, correction_id→bank_observation_changes?, state text, filter_digest bytea`.
+- **Keys, indexes and rules** I(kind,to_on,id); U(document_id) WHERE present; to_on≥from_on; bounded filters; repeated requests may reference same authorized snapshot. A correction amendment references the exact predecessor and applied change, increments the report revision and preserves the immutable original. U(predecessor_run_id,correction_id) where present. Serialize report successors per lineage.
 - **Lifecycle** QUEUED → RUNNING → READY/FAILED; finalized revisions immutable.
 
 ### report_snapshots
@@ -701,6 +733,14 @@ Frozen non-ledger inputs and template version. Module **report**. Access **D**, 
 - **Columns** `run_id→report_runs, template_version text, snapshot jsonb, digest bytea`.
 - **Keys, indexes and rules** U(run_id); digest length 32; minimized input captured at same cutoff.
 - **Lifecycle** Append once; restore regenerates same report.
+
+### report_observation_inputs
+
+Frozen report dependencies used to find affected revisions, including reported gaps. Module **report**. Access **D**, retention **F**.
+
+- **Columns** `snapshot_id→report_snapshots, slot_id→bank_observation_slots, revision_id→bank_observation_revisions?, closing_snapshot_id→balance_snapshots?, coverage text, book_cutoff bigint`.
+- **Keys, indexes and rules** U(snapshot_id,slot_id). Covered revision must belong to that slot. Index (slot_id,snapshot_id). Capture missing or unavailable evidence explicitly. Any closing snapshot must match the day/account. Include only inputs actually used by the report.
+- **Lifecycle** Freeze with report snapshot in the report publication transaction under the same day/slot fence used by historical changes.
 
 ### outbox_events
 
@@ -736,7 +776,7 @@ One fenced provider attempt. Module **approvalnotification**. Access **W**, rete
 
 ### provider_events
 
-Authenticated webhook inbox. Module **approvalnotification**. Access **W**, retention **A**.
+Authenticated notification-provider webhook inbox for delivery status only. Banking callbacks have no registration or handler. Module **approvalnotification**. Access **W**, retention **A**.
 
 - **Columns** `provider_code text, registration_key text, external_event_id text, payload_hash bytea, received_at timestamptz=now(), request_id→notification_requests?, state text`.
 - **Keys, indexes and rules** U(provider_code,registration_key,external_event_id); verify signature, timestamp and tenant mapping before accept.

@@ -1,6 +1,6 @@
 # Master business rules registry
 
-**30 operations and invariants.** BR-01 to BR-15 match the owner's acceptance scenarios. The rules apply to the proposed design. The [audit evidence](foundation-audit.md) distinguishes current V1 tests, disposable model checks and implementation tests still due.
+**30 operations and invariants.** BR-01 to BR-15 retain the original acceptance numbering. S2.1 replaces the provider rules in BR-10 and BR-24. The [manual verification defaults](../operations/manual-bank-verification/README.md#recommended-defaults-for-school-and-product-owner-review), including the proposed BR-11 close conditions, await owner review. The rules apply to the proposed design. The [audit evidence](foundation-audit.md) distinguishes current V1 tests, disposable model checks and implementation tests still due.
 
 ## Conditions inherited by every rule
 
@@ -80,17 +80,17 @@ All financial writes inherit [the posting protocol](posting.md): explicit school
 - **Integrity, retries and conflict handling** — One transfer key. Lock accounts ordered by ID; pending evidence does not move balances.
 - **Test oracle** — Check each account and combined funds, reject same account or cross-school.
 
-### BR-10 · Import bank evidence and reconcile
+### BR-10 · Record and compare manual bank observations
 
-- **Before execution** — Bank-reader with current verified read scope; accountant confirms a match.
-- **Records and owners** — bank_consents, bank_sync_runs, bank_imports, bank_balances, bank_matches; cashbank.
-- **Commit and accounting** — Observation/match changes no journal. Separate authorized adjustment required.
-- **Integrity, retries and conflict handling** — Per-account source/revision and cursor fence; recheck consent; lock both match sides; quarantine ambiguous identities.
-- **Test oracle** — Repeat import, revoke in flight, stale balance cutoff, ambiguous/split match, no automatic posting.
+- **Before execution** — Scoped AAL2 accountant, applied authorization for the exact school, active account, business day and routine slot. Proposed late policy requires reason and independent authorization.
+- **Records and owners** — Daily operations owns slots, revisions, reviews and discrepancies. Cashbank supplies school account identity. Accounting supplies the book watermark and posted balance.
+- **Commit and accounting** — Submission, revision, outbox and protected audit commit together. Observation, discrepancy, verification and correction have zero journal effect.
+- **Integrity, retries and conflict handling** — Two slots per applicable day/account, exact INR, scoped intent key, immutable evidence and one effective application. A missing observation has no amount.
+- **Test oracle** — Check missing, unavailable and zero separately, preserve the old verified value until application, compare journals and posting watermark on every path.
 
 ### BR-11 · Open, close or exceptionally reopen financial day
 
-- **Before execution** — Independent authorization on version, eligible year/day, comparable observations and reconciled differences.
+- **Before execution** — Independent authorization on version, eligible year/day, comparable observations and reconciled differences. S2.1 recommends complete applicable evening verification for ordinary final close. An exceptional close requires separate independent authority bound to the coverage gaps, discrepancies, cutoff and explanation. Until ratified, hold a close with incomplete evidence.
 - **Records and owners** — financial_days, day_statements, balance_snapshots, reconciliation_records; dailyoperations, accounting.
 - **Commit and accounting** — Ordinary open/close snapshots have no posting; independently approved opening trial balance is separate.
 - **Integrity, retries and conflict handling** — School/year/day locks shared with all postings; freeze cutoff; reject stale close, unauthorized reopen or dependent successor.
@@ -192,13 +192,13 @@ All financial writes inherit [the posting protocol](posting.md): explicit school
 - **Integrity, retries and conflict handling** — Unique active authority; dual control, prior version check, expiry/recovery evidence. Failed validation leaves old authority intact.
 - **Test oracle** — Inactive or same-person signatory, rotated destination, expired invitation, attempted self-elevation.
 
-### BR-24 · Authorize, revoke and schedule bank sync
+### BR-24 · Authorize manual verification and corrections
 
-- **Before execution** — Verified school signatory and narrow operator/adapter, allowed bank contract and scope.
-- **Records and owners** — bank_connections, bank_consents, bank_sync_runs; cashbank, audit.
-- **Commit and accounting** — No journal. Commit verified scope/version before fetch, checkpoint only if same current consent.
-- **Integrity, retries and conflict handling** — Stable account/request key, lock and generation fence, revoke secret reference; partial/unknown retained.
-- **Test oracle** — Consent revoked mid-page, repeated sync and account ownership mismatch.
+- **Before execution** — Independent current correspondent verifies exact immutable terms. Recheck recorder/requester separation, account scope, contact generation, challenge, expiry and historical authority where applicable.
+- **Records and owners** — Approval owns requests, decisions and applications. Daily operations owns both slots, reservations and correction results. Reporting owns frozen dependencies and amendments.
+- **Commit and accounting** — Approve first. Apply both sides of a move and its non-posting result atomically. A successful approval can still have a pending, stale or failed application.
+- **Integrity, retries and conflict handling** — For a move, reject an occupied destination. Reject a stale baseline for every correction. Lock all affected slots and close/report contexts. No banking credentials, external bank events or posting authority.
+- **Test oracle** — Exercise cross-account/slot races, rejected and stale decisions, amendment idempotency, historical isolation and equal journal/book results.
 
 ### BR-25 · Configure communications and export/download
 
@@ -228,14 +228,14 @@ All financial writes inherit [the posting protocol](posting.md): explicit school
 
 - **Before execution** — Accountant investigates; independent decision for exception or journal adjustment.
 - **Records and owners** — balance_snapshots, reconciliation_records, approval_decisions, financial_events; dailyoperations, cashbank, accounting.
-- **Commit and accounting** — Observation/exception has no journal. Actual correction uses documented evidence and approved Dr/Cr mapping.
-- **Integrity, retries and conflict handling** — One open case per snapshot, revalidate cutoff and decision, link event and case atomically.
+- **Commit and accounting** — Observation, investigation and exception have zero journal effect. Only a separate authorized accounting correction may post, using documented evidence and approved Dr/Cr mapping. Never derive a posting automatically from the difference.
+- **Integrity, retries and conflict handling** — One open case per account/evidence/cutoff comparison, revalidate cutoff and decision, link event and case atomically.
 - **Test oracle** — Book/observed mismatch, stale evidence, unsuccessful correction and rejected closure.
 
 ### BR-29 · Dispatch jobs, accept provider evidence and redrive
 
-- **Before execution** — Scoped dispatcher/worker or verified provider callback, active school and expected generation.
-- **Records and owners** — outbox_events, workflow_submissions, effect_receipts, provider_events; approvalnotification, document, report, cashbank.
+- **Before execution** — Scoped dispatcher/worker or verified messaging-provider callback, active school and expected generation.
+- **Records and owners** — outbox_events, workflow_submissions, effect_receipts, provider_events; approvalnotification, document and report.
 - **Commit and accounting** — No independent financial posting. Claim, external call and fenced acknowledgement have distinct boundaries.
 - **Integrity, retries and conflict handling** — Receiver and effect idempotency, lease/fence, purpose-specific permission. Unknown outcome quarantined; audited redrive only.
 - **Test oracle** — Crash between remote success and local ack, duplicate webhook, wrong school and expiry.
@@ -264,7 +264,7 @@ Define an award as a frozen recipient/installment manifest. For an individual or
 | income | Posted other-income source | Income and settlement legs agree on event and date |
 | expenditure | Direct paid purchases, vendor invoices/credits and settlements | Vendor open items = AP control. Settlement does not recognize expense again |
 | salary | Frozen payroll accrual, components, adjustments and allocations | Employee net due = payroll payable control; withholding liabilities tracked separately |
-| cashbank | Posted cash/bank legs; separate imported evidence and match decisions | Opening plus signed movements = book balance. Transfers net to zero across owned funds |
+| cashbank | Posted cash/bank legs; school-owned cash/bank account identities | Opening plus signed movements = book balance. Transfers net to zero across owned funds |
 | accounting | Immutable journal lines and per-school committed watermark | Debits = credits per journal and across trial balance; source and control reconciled |
 | dailyoperations | Authorized opening/closing revisions and observed balances | Compare cutoff-specific expected balance to observation; discrepancy is an exception, never an automatic posting |
 | report | Frozen cutoff, selected dimensions and private artifact | Dashboard and reports show as-of watermark, scoped class rollups sum to school |
