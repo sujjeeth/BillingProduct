@@ -4,8 +4,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 /** One attempt correlation and its logical command's stable retry identity. */
-record CommandIds(UUID correlationId, UUID idempotencyKey) {
-    CommandIds {
+public record CommandIds(UUID correlationId, UUID idempotencyKey) {
+    public CommandIds {
         Objects.requireNonNull(correlationId);
         Objects.requireNonNull(idempotencyKey);
     }

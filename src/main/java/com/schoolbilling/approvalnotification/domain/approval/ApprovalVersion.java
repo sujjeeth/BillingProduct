@@ -13,7 +13,7 @@ import tools.jackson.core.json.JsonWriteFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Immutable, school-bound proposal. Its digest identifies the terms, and conveys no authority. */
-record ApprovalVersion(UUID schoolId, UUID requestId, int version, UUID requesterMembershipId, UUID requesterPersonId,
+public record ApprovalVersion(UUID schoolId, UUID requestId, int version, UUID requesterMembershipId, UUID requesterPersonId,
                        UUID targetId, long targetRevision, UUID contactId, long contactVersion, UUID destinationId,
                        Instant createdAt, Instant expiresAt, BankTerms terms) {
     private static final JsonMapper JSON = JsonMapper.builder()
@@ -21,7 +21,7 @@ record ApprovalVersion(UUID schoolId, UUID requestId, int version, UUID requeste
                     JsonWriteFeature.WRITE_HEX_UPPER_CASE)
             .build();
 
-    ApprovalVersion {
+    public ApprovalVersion {
         Objects.requireNonNull(schoolId);
         Objects.requireNonNull(requestId);
         Objects.requireNonNull(requesterMembershipId);
@@ -45,10 +45,10 @@ record ApprovalVersion(UUID schoolId, UUID requestId, int version, UUID requeste
         }
     }
 
-    ApprovalKind kind() { return terms.kind(); }
+    public ApprovalKind kind() { return terms.kind(); }
 
     /** Provisional bank-only v1. Every JSON object uses lexicographic field order. */
-    String digest() {
+    public String digest() {
         var envelope = new TreeMap<String, Object>();
         envelope.put("schema", "approval-bank-v1");
         envelope.put("schoolId", schoolId.toString());

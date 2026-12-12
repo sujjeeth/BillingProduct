@@ -8,9 +8,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 /** A single request lineage. Its caller owns authorization, serialization and durable receipts. */
-final class ApprovalRequest {
-    enum Status { PENDING, APPROVED, REJECTED, CANCELLED, EXPIRED }
-    enum ApplicationStatus { PENDING, APPLIED, STALE, FAILED }
+public final class ApprovalRequest {
+    public enum Status { PENDING, APPROVED, REJECTED, CANCELLED, EXPIRED }
+    public enum ApplicationStatus { PENDING, APPLIED, STALE, FAILED }
 
     record Decision(UUID id, DecisionAction action, UUID personId, UUID challengeId,
                     ApprovalVersion version, String reason, CommandIds commandIds, Instant decidedAt) {

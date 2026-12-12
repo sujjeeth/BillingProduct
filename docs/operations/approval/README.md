@@ -12,6 +12,7 @@ An accountant may propose an operation within their school permissions. The veri
 | What may the accountant and correspondent clients call? | [Proposed HTTP contracts](api-contracts.md) |
 | What proves identity, intent and independence? | [Security model](security-model.md) |
 | What should the shared migration deliver? | [Database design and migration request](database-design.md) |
+| What does the Java persistence port cover and what blocks PostgreSQL integration? | [Stage 1.3A contracts, dependency register and verification](persistence-contracts.md) |
 | Who supplies each capability? | [Shared service dependencies](shared-dependencies.md) |
 | How will the first implementation be accepted? | [Planned acceptance matrix](acceptance-test-matrix.md) |
 | What can proceed independently and what gates integration? | [Implementation roadmap](implementation-roadmap.md) |

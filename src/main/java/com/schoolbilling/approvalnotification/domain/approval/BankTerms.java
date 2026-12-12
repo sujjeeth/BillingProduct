@@ -7,7 +7,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /** Frozen facts for two non-posting operations. Account and observation ownership are checked by the target owner. */
-sealed interface BankTerms permits BankTerms.SlotAuthorization, BankTerms.ObservationVerification {
+public sealed interface BankTerms permits BankTerms.SlotAuthorization, BankTerms.ObservationVerification {
     enum Slot { MORNING, EVENING }
 
     UUID accountId();

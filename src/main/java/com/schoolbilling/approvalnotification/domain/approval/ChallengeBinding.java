@@ -6,12 +6,12 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /** A challenge reference and its immutable bindings. Contains no authenticator or delivery material. */
-record ChallengeBinding(UUID challengeId, UUID sessionId, UUID schoolId, UUID requestId,
+public record ChallengeBinding(UUID challengeId, UUID sessionId, UUID schoolId, UUID requestId,
                         int version, String digest, UUID contactId, long contactVersion,
                         UUID destinationId, DecisionAction action, Instant expiresAt) {
     private static final Pattern SHA256_HEX = Pattern.compile("[0-9a-f]{64}");
 
-    ChallengeBinding {
+    public ChallengeBinding {
         Objects.requireNonNull(challengeId);
         Objects.requireNonNull(sessionId);
         Objects.requireNonNull(schoolId);
@@ -26,7 +26,7 @@ record ChallengeBinding(UUID challengeId, UUID sessionId, UUID schoolId, UUID re
         }
     }
 
-    void requireEligible(ApprovalVersion proposal, DecisionAction choice, DecisionScope scope, Instant at) {
+    public void requireEligible(ApprovalVersion proposal, DecisionAction choice, DecisionScope scope, Instant at) {
         Objects.requireNonNull(proposal);
         Objects.requireNonNull(choice);
         Objects.requireNonNull(scope);

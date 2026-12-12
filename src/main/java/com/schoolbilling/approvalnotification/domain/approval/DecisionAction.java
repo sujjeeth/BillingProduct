@@ -1,5 +1,5 @@
 package com.schoolbilling.approvalnotification.domain.approval;
 
-enum DecisionAction {
+public enum DecisionAction {
     APPROVE, REJECT
 }

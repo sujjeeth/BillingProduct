@@ -8,10 +8,10 @@ import java.util.UUID;
  * The domain compares them with frozen terms. The calling transaction must establish
  * the signatory's identity, active mandate, session, permissions and current revision.
  */
-record DecisionScope(UUID schoolId, UUID personId, UUID contactId, long contactVersion,
+public record DecisionScope(UUID schoolId, UUID personId, UUID contactId, long contactVersion,
                      UUID destinationId, UUID sessionId, ApprovalKind kind, UUID targetId,
                      long targetRevision) {
-    DecisionScope {
+    public DecisionScope {
         Objects.requireNonNull(schoolId);
         Objects.requireNonNull(personId);
         Objects.requireNonNull(contactId);
@@ -24,7 +24,7 @@ record DecisionScope(UUID schoolId, UUID personId, UUID contactId, long contactV
         }
     }
 
-    boolean matches(ApprovalVersion proposal) {
+    public boolean matches(ApprovalVersion proposal) {
         return schoolId.equals(proposal.schoolId()) && kind == proposal.kind()
                 && targetId.equals(proposal.targetId()) && targetRevision == proposal.targetRevision()
                 && contactId.equals(proposal.contactId()) && contactVersion == proposal.contactVersion()
