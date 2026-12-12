@@ -35,15 +35,50 @@ The configured retry count is 3, interval is 15000 ms and intervalMax is 120000 
 
 CI mirrors all artifact and plugin repositories to Maven Central over verified HTTPS, disables HTTP redirects and applies strict Maven checksums to downloads. The verified Apache archive fallback serves only the wrapper distribution. A checksum returned by Central establishes transfer integrity. The local repository also needs an independent check because Maven may reuse previously downloaded bytes without revalidating them.
 
+### S1.4 incident and cache policy
+
+The three full logs show the same key ending in `f25ae5e751d2d302d20b8499a5a2cbd7b47c3b5558c73ea964e970fe0d5cc571`. The cache API listed a 127,543,614-byte entry on `refs/heads/backend-dhanusri`.
+
+| Run | Resolution evidence |
+|---|---|
+| [Integration 49003006487](https://github.com/sujjeeth/BillingProduct/actions/runs/49003006487) | Miss. Clean verification resolved 707 files. Flyway completed the 722-file set. The successful trusted job saved it. |
+| [PR 4 · 49003666407](https://github.com/sujjeeth/BillingProduct/actions/runs/49003666407) | Merge candidate `083de0d8` restored all 722. Flyway ran offline and verification passed. |
+| [Integration 49004739639](https://github.com/sujjeeth/BillingProduct/actions/runs/49004739639) | Merge `319de97` changed only documentation. The push found the exact key in lookup-only mode, forced CACHE_HIT false and restored zero files. The archive recovered the distribution 429. A separate Central HTTP 429 on spring-boot-starter-parent 4.2.0 then blocked project loading before compilation. |
+
+[Selection policy](../../ops/ci_cache_policy.py) compares the checked-out candidate with the PR base or the push's previous commit. Full history avoids changed-file API limits. The `foundation` job checks out the event SHA for PRs, including the proposed merge. Existing PR cancellation and push triggers remain in force.
+
+| Event or condition | Repository | Publication |
+|---|---|---|
+| Routine PR, integration or default branch push | Exact verified hit, otherwise a fresh repository | Only a successful push to `refs/heads/backend-dhanusri` may save a missing entry |
+| Dependency input changed, including a revert to a previously cached version | Forced cold | Same integration-only rule |
+| Initial push or unavailable comparison commit | Forced cold | Same integration-only rule |
+| Manual dispatch on backend-dhanusri | Forced cold | Never |
+| Weekly Monday 03:17 UTC | Forced cold on the current backend-dhanusri tip | Never |
+
+The v2 key uses Ubuntu 24, runner OS/architecture, Temurin 21, Maven 3.9.11 and a SHA-256 fingerprint of all tracked POMs, `.mvn/` (including settings and the reviewed inventory), both wrappers, the bootstrap, policy, cache, Flyway and smoke implementations and this workflow. The same set drives change detection. Both v2 rollout events will start cold. Subsequent unrelated changes reuse the same key. There are no restore prefixes.
+
+**Activation dependency.** [Scheduled workflows run on the default branch](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule). At review the default `frontend` had no workflows. A backend-only merge cannot activate the timer or expose [manual dispatch](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch) by itself. Repository owners must arrange an approved default-branch workflow or default-branch change. Verify a real scheduled run checks out the backend revision recorded in provenance. Every scheduled failure stays red. Investigate the failed phase and service response before a rerun. A later warm success does not clear the incident.
+
 ### Dependency cache trust and updates
 
-The cache contains only release POMs and JARs in the SHA-256 inventory. A successful integration push can publish blobs that carry the Central repository marker and match their expected digest. A consumer verifies each blob against the checked-out inventory, reconstructs approved paths and origin markers in staging, then atomically installs the repository. An unknown or corrupt blob fails the step. A miss starts empty. A partial set of valid blobs allows Maven to fetch missing coordinates from Central. Application outputs, credentials, settings, transfer metadata, snapshots and Maven installations are excluded. Fork PRs may read eligible base-branch caches, so all cached bytes must be public. [GitHub cache access rules](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching)
+The [restore and publication implementation](../../ops/maven_cache.py) accepts an exact key and a complete bundle of reviewed public release POMs and JARs only. It verifies every blob against the checked-out SHA-256 inventory, creates approved Central markers in staging and installs atomically. Partial hits, unexpected files, altered hashes, symlinks and mismatched keys fail. A genuine miss starts empty. Build products, credentials, Maven homes, settings, transfer metadata and snapshots never enter the bundle.
 
-Only a push to `backend-dhanusri` stages and saves a missing key, after all verification and artifact steps succeed. That push always builds cold. PR jobs use the separate restore action and have no save step. GitHub scopes caches created by PR runs to their merge refs. Trusted integration builds never consume those entries. Protect the integration branch and require review of POM, lock, workflow and validator changes. Anyone able to replace both a digest and its trust policy can change which bytes a build accepts. The pinned action's restore-only entry point supports exact-hit output and lookup-only mode. [Restore manifest](https://github.com/actions/cache/blob/55cc8345863c7cc4c66a329aec7e433d2d1c52a9/restore/action.yml) · [Save manifest](https://github.com/actions/cache/blob/55cc8345863c7cc4c66a329aec7e433d2d1c52a9/save/action.yml)
+CI creates an origin-specific [Maven Resolver trusted checksum summary](https://maven.apache.org/resolver-archives/resolver-1.9.24/configuration.html) from the reviewed lock on every path. Missing or changed pins fail resolution in addition to strict transport checksums. Normal `clean verify` stays online because CycloneDX needs online mode. The report checker requires the SBOM. [Flyway](../../ops/ci-flyway.md) resolves any plugin dependencies on a cold preflight and runs migration and validation offline. Check the final repository for unknown or missing releases and incorrect origins before scanning. Recheck all bytes at packing.
 
-The key includes the namespace, runner OS/architecture, Ubuntu 24, Temurin 21, Maven 3.9.11, all POMs, the wrapper and Maven configuration, the hash inventory, validator and workflow. Publication uses the same key as lookup. Consumers require an exact hit. For an intentional dependency update, run strict `clean verify` against the CI settings and a fresh repository. Run `python -B ops/maven_cache.py inventory <repository>`, review the coordinate and digest changes against independently resolved artifacts, then update `.mvn/ci-dependencies.sha256` as ASCII in the same PR. Investigate any changed bytes for an existing release. On suspected poisoning, invalidate the affected GitHub cache and bump the namespace before resuming use. An uncached merge candidate must succeed even before the new key can be published.
+Separate pinned [restore](https://github.com/actions/cache/blob/55cc8345863c7cc4c66a329aec7e433d2d1c52a9/restore/action.yml) and [save](https://github.com/actions/cache/blob/55cc8345863c7cc4c66a329aec7e433d2d1c52a9/save/action.yml) actions keep publication after all gates and artifact uploads. [GitHub scopes PR caches to the merge ref](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#restrictions-for-accessing-a-cache). PR jobs have no publisher. Keep checkout credentials disabled, protect integration and review changes to workflow, code and lock together. A digest list cannot defend against approval of malicious changes to the trust policy itself.
 
-PR verification retains the existing `foundation` check against the GitHub merge ref. New commits cancel older runs for that PR. Pushes to `backend-dhanusri` and the default branch `frontend` still run automatically. A feature branch receives automatic checks when its PR opens or updates. Require the current merge candidate's successful check in branch protection. For hosted acceptance, verify a complete PR run, a cold integration push that publishes a missing key, then a subsequent PR with the same dependency configuration that restores the base-branch entry and revalidates its bytes. A manual dispatch exercises cold verification independently.
+For an intentional dependency change, use an isolated maintainer repository and the strict Central settings to resolve the candidate, including the Flyway info goal. Generate `python -B ops/maven_cache.py inventory <repository>`, compare new coordinates and hashes with an independent resolution and investigate any changed release bytes. Submit the reviewed ASCII inventory with the change. CI never generates or approves new pins automatically. Invalidate a damaged hosted entry before retrying. Require a successful cold PR and integration run, publication, then exact restoration on both a routine PR and a routine integration push.
+
+### External downloads
+
+| Dependency | Evidence and decision |
+|---|---|
+| Maven 3.9.11 distribution | Bootstrap is independent of the dependency cache. Both successful runs used Central. The failed run verified the Apache archive fallback. Retain both official sources, fresh installation and pinned integrity checks. |
+| Maven dependencies and plugins | The two successes took 49.522 and 34.559 seconds for Maven on different runners. The avoidable parent download is demonstrated. Use exact restoration without claiming a timing guarantee. |
+| Docker and PostgreSQL | Retain digest pins, fresh image verification, ephemeral containers and an uncached runtime build. No base image transfer error caused this incident. |
+| Ubuntu packages | Both successful builds fetched 28.5 MB of indexes and 23.4 MB of updates. Preserve fresh indexes, security upgrades and minimum patched package checks. |
+| Trivy databases | Both successful runs downloaded the vulnerability and Java databases separately. Keep the clean volume, current downloads, blocking thresholds and sanitized evidence. No database cache is shared. |
+| Actions and Java | Retain full action commit pins and Java 21 setup. Action setup completed on all three runs. There is no evidence to justify a new mirror, self-hosted runner or shared tool cache. |
 
 ### Reproduce the bootstrap on Windows
 
