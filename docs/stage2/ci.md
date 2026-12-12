@@ -2,7 +2,7 @@
 
 Follow [local verification](../../README.md) with JDK 21, Python 3.9+, curl, Docker Linux and an online Maven wrapper. The build fixes the output timestamp, disables random BOM serials and uses UTC. Compare two clean outputs on an identical toolchain before claiming byte reproducibility.
 
-The [workflow](../../.github/workflows/verify.yml) runs push and pull_request on a fresh Ubuntu 24.04 GitHub-hosted VM. It grants contents read only, disables persisted Git credentials and shared build caches, and uses no deployment secrets or privileged trigger. Testcontainers needs a disposable Docker daemon. Keep untrusted jobs off persistent runners and away from internal networks. Never promote PR artifacts.
+The [workflow](../../.github/workflows/verify.yml) verifies PR merge candidates and pushes to the integration and default branches on fresh Ubuntu 24.04 GitHub-hosted VMs. Manual runs use an empty dependency repository. Jobs grant read-only repository access, disable persisted Git credentials and use a disposable Docker daemon. Keep deployment secrets and internal networks outside these jobs. Never promote PR artifacts.
 
 ## Maven bootstrap and recovery
 
@@ -23,7 +23,27 @@ During S1.1 verification, a controlled Central 429 selected the live archive. Th
 
 The helper extracts the verified bytes in private staging and renames the complete tree into the wrapper's URL-derived location on the same filesystem. The Unix script uses a 32-bit hash and Windows uses SHA-256 of the URL. Those keys select a directory. The content hashes verify ZIP integrity against reviewed pins. Review the location calculation and both launchers whenever upgrading the wrapper. CI runs the wrapper version check, exports the fresh home to subsequent steps including Flyway and provenance, then runs clean verify once. There are no application retries.
 
-No shared distribution, dependency or JDK cache is restored or published. Faster cold starts would come with a trust boundary for writable plugin and executable content. A PR cannot populate a cache for a trusted run here. A fresh hosted runner resolves dependencies as usual. Local Maven can still use its normal dependency repository. The isolated home controls the wrapper distribution only. Trivy continues to fetch both databases in a new volume.
+Each run bootstraps its own verified Maven distribution. The JDK and Trivy databases are outside the dependency cache. Local Maven uses its usual repository unless explicitly given an isolated one.
+
+## Maven dependency resolution
+
+PR #3 at head `273724c879676b07b0237dec78af46a043387311` verified the distribution from Apache's archive, then failed resolving `org.springframework.boot:spring-boot-starter-parent:pom:4.2.0` from Central with HTTP 429. Maven stopped before compilation. GitHub checked out merge candidate `c13b9fe2786086a05fc63e55a136388ad8d3625d`. The concurrent push and PR jobs each started with empty repositories. Their overlap establishes duplicate cold resolutions. The logs do not identify the rate-limit bucket, request totals or a shared egress IP. [Failed PR](https://github.com/sujjeeth/BillingProduct/actions/runs/48926031383) · [Successful push](https://github.com/sujjeeth/BillingProduct/actions/runs/48926023840)
+
+Maven 3.9.11 bundles Resolver 1.9.24. Its default native HTTP transport handles 429 and 503. The original workflow used its defaults of three retries, a 5-second base interval and a 300-second maximum interval. The basic connector and breadth-first dependency collector each default to five threads. The PR log reports the final transfer error. A local debug fixture identifies the transport. The project now sets the native transport explicitly and limits both pools to two threads. These are per-pool limits. [Resolver configuration](https://maven.apache.org/resolver-archives/resolver-1.9.24/configuration.html)
+
+The configured retry count is 3, interval is 15000 ms and intervalMax is 120000 ms. A 429 or 503 gets up to four HTTP attempts. The native handler accepts Retry-After seconds or an HTTP date. With a missing or unparseable header it waits 15, 30 and 45 seconds. A requested wait above two minutes ends the transfer. The build step expires after 20 minutes and the job after 40 minutes. The workflow invokes clean verify once. A checksum error, test failure or security finding can fail the job. [Native handler implementation](https://github.com/apache/maven-resolver/blob/maven-resolver-1.9.24/maven-resolver-transport-http/src/main/java/org/eclipse/aether/transport/http/HttpTransporter.java)
+
+CI mirrors all artifact and plugin repositories to Maven Central over verified HTTPS, disables HTTP redirects and applies strict Maven checksums to downloads. The verified Apache archive fallback serves only the wrapper distribution. A checksum returned by Central establishes transfer integrity. The local repository also needs an independent check because Maven may reuse previously downloaded bytes without revalidating them.
+
+### Dependency cache trust and updates
+
+The cache contains only release POMs and JARs in the SHA-256 inventory. A successful integration push can publish blobs that carry the Central repository marker and match their expected digest. A consumer verifies each blob against the checked-out inventory, reconstructs approved paths and origin markers in staging, then atomically installs the repository. An unknown or corrupt blob fails the step. A miss starts empty. A partial set of valid blobs allows Maven to fetch missing coordinates from Central. Application outputs, credentials, settings, transfer metadata, snapshots and Maven installations are excluded. Fork PRs may read eligible base-branch caches, so all cached bytes must be public. [GitHub cache access rules](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching)
+
+Only a push to `backend-dhanusri` stages and saves a missing key, after all verification and artifact steps succeed. That push always builds cold. PR jobs use the separate restore action and have no save step. GitHub scopes caches created by PR runs to their merge refs. Trusted integration builds never consume those entries. Protect the integration branch and require review of POM, lock, workflow and validator changes. Anyone able to replace both a digest and its trust policy can change which bytes a build accepts. The pinned action's restore-only entry point supports exact-hit output and lookup-only mode. [Restore manifest](https://github.com/actions/cache/blob/55cc8345863c7cc4c66a329aec7e433d2d1c52a9/restore/action.yml) · [Save manifest](https://github.com/actions/cache/blob/55cc8345863c7cc4c66a329aec7e433d2d1c52a9/save/action.yml)
+
+The key includes the namespace, runner OS/architecture, Ubuntu 24, Temurin 21, Maven 3.9.11, all POMs, the wrapper and Maven configuration, the hash inventory, validator and workflow. Publication uses the same key as lookup. Consumers require an exact hit. For an intentional dependency update, run strict `clean verify` against the CI settings and a fresh repository. Run `python -B ops/maven_cache.py inventory <repository>`, review the coordinate and digest changes against independently resolved artifacts, then update `.mvn/ci-dependencies.sha256` as ASCII in the same PR. Investigate any changed bytes for an existing release. On suspected poisoning, invalidate the affected GitHub cache and bump the namespace before resuming use. An uncached merge candidate must succeed even before the new key can be published.
+
+PR verification retains the existing `foundation` check against the GitHub merge ref. New commits cancel older runs for that PR. Pushes to `backend-dhanusri` and the default branch `frontend` still run automatically. A feature branch receives automatic checks when its PR opens or updates. Require the current merge candidate's successful check in branch protection. For hosted acceptance, verify a complete PR run, a cold integration push that publishes a missing key, then a subsequent PR with the same dependency configuration that restores the base-branch entry and revalidates its bytes. A manual dispatch exercises cold verification independently.
 
 ### Reproduce the bootstrap on Windows
 
@@ -51,13 +71,14 @@ On Ubuntu use `export MAVEN_USER_HOME="$(mktemp -d)"`, `python3` and `sh ./mvnw`
 
 ## GitHub Actions runtime
 
-All four action invocations use full upstream release commits. GitHub release tags, Git refs and the pinned action manifests were checked on 11 December 2026. Each manifest declares Node 24. Use the hosted runner with current Node 24 support. Review the relevant inputs and runtime on each update.
+The workflow uses full upstream action release commits. The checkout, Java setup and upload pins were checked on 11 December 2026 and the cache pin on 12 December 2026. Each manifest declares Node 24. Review the relevant inputs and runtime on each update.
 
 | Action | Previous | Selected release and commit | Preserved settings |
 |---|---|---|---|
 | checkout | v4.2.2 | [v7.0.1](https://github.com/actions/checkout/releases/tag/v7.0.1) · [3d3c42e5aac5ba805825da76410c181273ba90b1](https://github.com/actions/checkout/blob/3d3c42e5aac5ba805825da76410c181273ba90b1/action.yml) | Full history, no credential persistence |
 | setup-java | v4.7.1 | [v6.3.0](https://github.com/actions/setup-java/releases/tag/v6.3.0) · [d1374f8ac74474200d16ef8ecee22c7ae7a51880](https://github.com/actions/setup-java/blob/d1374f8ac74474200d16ef8ecee22c7ae7a51880/action.yml) | Temurin 21, no settings overwrite, no shared cache |
 | upload-artifact | v4.6.2 | [v7.0.2](https://github.com/actions/upload-artifact/releases/tag/v7.0.2) · [cf430e030ddbb5b0abf93d22962f4752f3646cd9](https://github.com/actions/upload-artifact/blob/cf430e030ddbb5b0abf93d22962f4752f3646cd9/action.yml) | Required files, 14 days for sanitized evidence and 7 days for verified assets |
+| cache/restore and cache/save | — | [v6.1.0](https://github.com/actions/cache/releases/tag/v6.1.0) · `55cc8345863c7cc4c66a329aec7e433d2d1c52a9` | Separate restore and gated publication, digest-verified dependency blobs |
 
 ## Verification gates
 

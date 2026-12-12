@@ -1,5 +1,12 @@
 name: Stage 2 verification
-on: [push, pull_request]
+on:
+  push:
+    branches: [backend-dhanusri, frontend]
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
@@ -28,7 +35,26 @@ jobs:
           python3 -B ops/bootstrap_maven.py
           sh ./mvnw -v
           echo "MAVEN_USER_HOME=$MAVEN_USER_HOME" >> "$GITHUB_ENV"
+      - name: Test dependency resolution and cache controls
+        run: python3 -B ops/test-maven-resolution.py
+      - name: Restore reviewed Maven cache
+        id: dependencies
+        if: github.event_name != 'workflow_dispatch'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/schoolbilling-cache
+          key: central-v1-ubuntu24-${{ runner.os }}-${{ runner.arch }}-temurin21-mvn3911-${{ hashFiles('**/pom.xml', '.mvn/**', 'ops/maven_cache.py', '.github/workflows/verify.yml') }}
+          lookup-only: ${{ github.event_name == 'push' && github.ref == 'refs/heads/backend-dhanusri' }}
+      - name: Prepare isolated Maven repository
+        env:
+          CACHE_HIT: ${{ steps.dependencies.outputs.cache-hit == 'true' && !(github.event_name == 'push' && github.ref == 'refs/heads/backend-dhanusri') }}
+        run: |
+          mode=miss
+          if [[ "$CACHE_HIT" == true ]]; then mode=hit; fi
+          python3 -B ops/maven_cache.py "$mode" "$RUNNER_TEMP/schoolbilling-repository" "$RUNNER_TEMP/schoolbilling-cache"
+          echo "MAVEN_ARGS=--settings .mvn/ci-settings.xml -Dmaven.repo.local=$RUNNER_TEMP/schoolbilling-repository" >> "$GITHUB_ENV"
       - name: Verify identity, migrations and PostgreSQL isolation
+        timeout-minutes: 20
         run: |
           sh ./mvnw -B -ntp clean verify
           python3 ops/check-reports.py
@@ -69,3 +95,12 @@ jobs:
             target/classes/META-INF/sbom/application.cdx.json
             target/SHA256SUMS
             target/provenance.txt
+      - name: Stage verified Central artifacts
+        if: github.event_name == 'push' && github.ref == 'refs/heads/backend-dhanusri' && steps.dependencies.outputs.cache-hit != 'true'
+        run: python3 -B ops/maven_cache.py pack "$RUNNER_TEMP/schoolbilling-repository" "$RUNNER_TEMP/schoolbilling-cache"
+      - name: Publish verified Central artifacts
+        if: github.event_name == 'push' && github.ref == 'refs/heads/backend-dhanusri' && steps.dependencies.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/schoolbilling-cache
+          key: ${{ steps.dependencies.outputs.cache-primary-key }}
