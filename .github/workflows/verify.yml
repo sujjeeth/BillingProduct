@@ -29,6 +29,7 @@ jobs:
           java -version 2>&1 | grep -E 'version "21[.]'
           python3 -B ops/test-bootstrap.py
       - name: Bootstrap verified Maven distribution
+        timeout-minutes: 8
         run: |
           MAVEN_USER_HOME="$(mktemp -d "$RUNNER_TEMP/maven.XXXXXXXX")"
           export MAVEN_USER_HOME
@@ -36,7 +37,10 @@ jobs:
           sh ./mvnw -v
           echo "MAVEN_USER_HOME=$MAVEN_USER_HOME" >> "$GITHUB_ENV"
       - name: Test dependency resolution and cache controls
-        run: python3 -B ops/test-maven-resolution.py
+        timeout-minutes: 5
+        run: |
+          python3 -B ops/test-maven-resolution.py
+          python3 -B ops/test-flyway-runtime.py
       - name: Restore reviewed Maven cache
         id: dependencies
         if: github.event_name != 'workflow_dispatch'
@@ -52,6 +56,7 @@ jobs:
           mode=miss
           if [[ "$CACHE_HIT" == true ]]; then mode=hit; fi
           python3 -B ops/maven_cache.py "$mode" "$RUNNER_TEMP/schoolbilling-repository" "$RUNNER_TEMP/schoolbilling-cache"
+          echo "CI_MAVEN_REPOSITORY=$RUNNER_TEMP/schoolbilling-repository" >> "$GITHUB_ENV"
           echo "MAVEN_ARGS=--settings .mvn/ci-settings.xml -Dmaven.repo.local=$RUNNER_TEMP/schoolbilling-repository" >> "$GITHUB_ENV"
       - name: Verify identity, migrations and PostgreSQL isolation
         timeout-minutes: 20
@@ -61,14 +66,18 @@ jobs:
           python3 ops/test-gates.py
           python3 -B ops/test-scan-evidence.py
       - name: Verify disposable PostgreSQL scenarios
+        timeout-minutes: 5
         shell: pwsh
         run: ./docs/architecture/probes/run.ps1
-      - name: Build and test constrained runtime
-        run: |
-          docker build --pull --no-cache -t schoolbilling-stage2:verify .
-          python3 ops/smoke.py
+      - name: Build pinned runtime
+        timeout-minutes: 10
+        run: docker build --pull --no-cache -t schoolbilling-stage2:verify .
+      - name: Verify Flyway and constrained runtime
+        timeout-minutes: 12
+        run: python3 -B ops/smoke.py
       - name: Scan source, history, dependencies and runtime
         id: scan
+        timeout-minutes: 12
         run: python3 ops/scan.py
       - name: Retain sanitized security evidence
         if: ${{ !cancelled() && steps.scan.outcome != 'skipped' && steps.scan.outcome != '' }}
