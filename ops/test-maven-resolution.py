@@ -183,6 +183,37 @@ class Resolution(unittest.TestCase):
         self.assertIn("intentional failure", out)
         self.assertEqual(1, out.count("FIXTURE_EXECUTED"))
 
+    def pinned_parent(self, repo, entries):
+        cache.configure_checksums(repo, entries)
+        env = {k: v for k, v in os.environ.items() if k != "MAVEN_ARGS"}
+        env["MAVEN_OPTS"] = " ".join(cache.TRUSTED_CHECKSUMS)
+        return subprocess.run(WRAPPER + ["-B", "-ntp", "-s", "settings.xml",
+                              f"-Dmaven.repo.local={repo}", "validate"], cwd=self.root,
+                              env=env, capture_output=True, text=True, timeout=90)
+
+    def test_verified_parent_hit_avoids_http_after_cold_429(self):
+        path = artifact("parent", "pom")
+        entries = {path[1:]: hashlib.sha256(self.artifacts[path]).hexdigest()}
+        self.throttle[path] = (1, 1)
+        with tempfile.TemporaryDirectory(dir=self.root) as temp:
+            cold, bundle, warm = (Path(temp) / name for name in ("cold", "bundle", "warm"))
+            cache.restore(cold, bundle, entries, False)
+            self.assertEqual(0, self.pinned_parent(cold, entries).returncode)
+            self.assertEqual(2, sum(p == path for p, _ in self.events))
+            cache.pack(cold, bundle, entries)
+            self.assertEqual(1, cache.restore(warm, bundle, entries, True))
+            self.events.clear()
+            self.assertEqual(0, self.pinned_parent(warm, entries).returncode)
+            self.assertEqual([], self.events)
+
+    def test_trusted_checksum_rejects_unknown_or_changed_parent(self):
+        # The fixture server still supplies a correct transport checksum in both cases.
+        for key in (artifact("dependency", "pom"), artifact("parent", "pom")):
+            with tempfile.TemporaryDirectory(dir=self.root) as temp:
+                result = self.pinned_parent(Path(temp), {key[1:]: "0" * 64})
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn("checksum", (result.stdout + result.stderr).lower())
+
 
 class CacheTests(unittest.TestCase):
     def setUp(self):

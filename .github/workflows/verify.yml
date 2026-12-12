@@ -4,6 +4,8 @@ on:
     branches: [backend-dhanusri, frontend]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * 1'
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -16,8 +18,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Scheduled workflows originate on the default branch. PRs keep their merge SHA.
+          ref: ${{ github.event_name == 'schedule' && 'refs/heads/backend-dhanusri' || github.sha }}
           persist-credentials: false
           fetch-depth: 0
+      - name: Select Maven verification policy
+        id: policy
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 -B ops/ci_cache_policy.py
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -41,21 +50,22 @@ jobs:
         run: |
           python3 -B ops/test-maven-resolution.py
           python3 -B ops/test-flyway-runtime.py
+          python3 -B ops/test-ci-cache-policy.py
       - name: Restore reviewed Maven cache
         id: dependencies
-        if: github.event_name != 'workflow_dispatch'
+        if: steps.policy.outputs.cold == 'false'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/schoolbilling-cache
-          key: central-v1-ubuntu24-${{ runner.os }}-${{ runner.arch }}-temurin21-mvn3911-${{ hashFiles('**/pom.xml', '.mvn/**', 'ops/maven_cache.py', '.github/workflows/verify.yml') }}
-          lookup-only: ${{ github.event_name == 'push' && github.ref == 'refs/heads/backend-dhanusri' }}
+          key: ${{ steps.policy.outputs.key }}
       - name: Prepare isolated Maven repository
         env:
-          CACHE_HIT: ${{ steps.dependencies.outputs.cache-hit == 'true' && !(github.event_name == 'push' && github.ref == 'refs/heads/backend-dhanusri') }}
+          COLD: ${{ steps.policy.outputs.cold }}
+          EXPECTED_KEY: ${{ steps.policy.outputs.key }}
+          MATCHED_KEY: ${{ steps.dependencies.outputs.cache-matched-key }}
+          CACHE_HIT: ${{ steps.dependencies.outputs.cache-hit }}
         run: |
-          mode=miss
-          if [[ "$CACHE_HIT" == true ]]; then mode=hit; fi
-          python3 -B ops/maven_cache.py "$mode" "$RUNNER_TEMP/schoolbilling-repository" "$RUNNER_TEMP/schoolbilling-cache"
+          python3 -B ops/maven_cache.py prepare "$RUNNER_TEMP/schoolbilling-repository" "$RUNNER_TEMP/schoolbilling-cache"
           echo "CI_MAVEN_REPOSITORY=$RUNNER_TEMP/schoolbilling-repository" >> "$GITHUB_ENV"
           echo "MAVEN_ARGS=--settings .mvn/ci-settings.xml -Dmaven.repo.local=$RUNNER_TEMP/schoolbilling-repository" >> "$GITHUB_ENV"
       - name: Verify identity, migrations and PostgreSQL isolation
@@ -75,6 +85,8 @@ jobs:
       - name: Verify Flyway and constrained runtime
         timeout-minutes: 12
         run: python3 -B ops/smoke.py
+      - name: Verify complete reviewed Maven inventory
+        run: python3 -B ops/maven_cache.py verify "$CI_MAVEN_REPOSITORY"
       - name: Scan source, history, dependencies and runtime
         id: scan
         timeout-minutes: 12
@@ -90,7 +102,7 @@ jobs:
       - name: Record artifact identity
         run: |
           sha256sum target/*.jar target/classes/META-INF/sbom/application.cdx.json > target/SHA256SUMS
-          echo "repository=$GITHUB_REPOSITORY commit=$GITHUB_SHA run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT" > target/provenance.txt
+          echo "repository=$GITHUB_REPOSITORY commit=$(git rev-parse HEAD) run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT" > target/provenance.txt
           docker image inspect schoolbilling-stage2:verify --format '{{.Id}}' >> target/provenance.txt
           java -version 2>> target/provenance.txt
           sh ./mvnw -v >> target/provenance.txt
@@ -112,4 +124,4 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/schoolbilling-cache
-          key: ${{ steps.dependencies.outputs.cache-primary-key }}
+          key: ${{ steps.policy.outputs.key }}

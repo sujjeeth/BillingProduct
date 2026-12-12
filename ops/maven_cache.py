@@ -1,12 +1,20 @@
 """Stage only reviewed release POMs/JARs. Never cache a Maven home or working repository."""
 import argparse
 import hashlib
+import os
 from pathlib import Path, PurePosixPath
 import re
 import tempfile
 
 LOCK = Path(__file__).resolve().parents[1] / ".mvn/ci-dependencies.sha256"
 ORIGIN = "approved-central"
+TRUSTED_CHECKSUMS = (
+    "-Daether.artifactResolver.postProcessor.trustedChecksums=true",
+    "-Daether.artifactResolver.postProcessor.trustedChecksums.checksumAlgorithms=SHA-256",
+    "-Daether.artifactResolver.postProcessor.trustedChecksums.failIfMissing=true",
+    "-Daether.artifactResolver.postProcessor.trustedChecksums.snapshots=true",
+    "-Daether.trustedChecksumsSource.summaryFile=true",
+)
 
 
 def cacheable(name):
@@ -31,7 +39,8 @@ def reviewed(lock):
 
 def central_download(path):
     marker = path.parent / "_remote.repositories"
-    return marker.is_file() and f"{path.name}>{ORIGIN}=" in marker.read_text(encoding="utf8").splitlines()
+    return (not marker.is_symlink() and marker.is_file()
+            and f"{path.name}>{ORIGIN}=" in marker.read_text(encoding="utf8").splitlines())
 
 
 def inventory(repository):
@@ -51,15 +60,54 @@ def verified_bytes(path, expected):
     return data
 
 
-def pack(repository, bundle, entries):
-    bundle.mkdir(exist_ok=False)
+def verify_repository(repository, entries, bundle=None):
+    """Require a complete reviewed closure, including Flyway, before accepting a build."""
+    if repository.is_symlink() or not repository.is_dir():
+        raise ValueError("Invalid Maven repository")
+    for path in repository.rglob("*"):
+        if path.is_symlink():
+            raise ValueError("Unexpected Maven repository link")
+        if path.suffix in (".jar", ".pom") and path.relative_to(repository).as_posix() not in entries:
+            raise ValueError("Unreviewed Maven artifact")
     for name, digest in entries.items():
         path = repository / name
-        if path.is_file() and central_download(path):
-            data = verified_bytes(path, digest)
+        if not central_download(path):
+            raise ValueError("Missing reviewed artifact or Central origin")
+        data = verified_bytes(path, digest)
+        if bundle is not None:
             (bundle / digest).write_bytes(data)
-    if not any(bundle.iterdir()):
-        raise ValueError("No reviewed Central artifacts to publish")
+
+
+def pack(repository, bundle, entries):
+    if bundle.exists() or bundle.is_symlink():
+        raise ValueError("Cache output must be fresh")
+    with tempfile.TemporaryDirectory(dir=bundle.parent) as temp:
+        stage = Path(temp) / "bundle"
+        stage.mkdir()
+        verify_repository(repository, entries, stage)
+        stage.rename(bundle)
+
+
+def configure_checksums(repository, entries):
+    # Maven Resolver 1.9.24 reads a repository-specific summary. Never import one from cache.
+    checksums = repository / ".checksums"
+    checksums.mkdir()
+    (checksums / f"checksums-{ORIGIN}.sha256").write_text(
+        "".join(f"{digest}  {name}\n" for name, digest in entries.items()), encoding="ascii")
+
+
+def restore_mode(cold, expected, matched, hit):
+    if cold == "true":
+        if matched or hit == "true":
+            raise ValueError("Unexpected restoration during cold verification")
+        return "miss"
+    if cold != "false" or not expected:
+        raise ValueError("Missing cache policy")
+    if hit == "true" and matched == expected:
+        return "hit"
+    if matched or hit not in ("", "false"):
+        raise ValueError("Non-exact Maven cache result")
+    return "miss"
 
 
 def restore(repository, bundle, entries, hit):
@@ -90,24 +138,37 @@ def restore(repository, bundle, entries, hit):
                 with (target.parent / "_remote.repositories").open("a", encoding="ascii") as out:
                     out.write(f"{target.name}>{ORIGIN}=\n")
                 count += 1
-        if not count:
-            raise ValueError("Empty cache hit")
+        if count != len(entries):
+            raise ValueError("Incomplete cache hit")
         stage.rename(repository)
     return count
 
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("operation", choices=["pack", "hit", "miss", "inventory"])
+    cli.add_argument("operation", choices=["prepare", "verify", "pack", "hit", "miss", "inventory"])
     cli.add_argument("repository", type=Path)
     cli.add_argument("bundle", type=Path, nargs="?")
     args = cli.parse_args()
     if args.operation == "inventory":
         print("\n".join(inventory(args.repository)))
+    elif args.operation == "verify":
+        entries = reviewed(LOCK)
+        verify_repository(args.repository, entries)
+        print(f"Verified {len(entries)} reviewed Central artifacts")
     elif not args.bundle:
         cli.error("bundle directory required")
     elif args.operation == "pack":
         pack(args.repository, args.bundle, reviewed(LOCK))
     else:
-        count = restore(args.repository, args.bundle, reviewed(LOCK), args.operation == "hit")
+        entries = reviewed(LOCK)
+        mode = args.operation
+        if mode == "prepare":
+            mode = restore_mode(os.environ["COLD"], os.environ["EXPECTED_KEY"],
+                                os.environ["MATCHED_KEY"], os.environ["CACHE_HIT"])
+        count = restore(args.repository, args.bundle, entries, mode == "hit")
+        if args.operation == "prepare":
+            configure_checksums(args.repository, entries)
+            with open(os.environ["GITHUB_ENV"], "a", encoding="utf8") as env:
+                print("MAVEN_OPTS=" + " ".join(TRUSTED_CHECKSUMS), file=env)
         print(f"{count} reviewed Central artifacts restored")
