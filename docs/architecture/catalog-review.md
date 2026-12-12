@@ -1,6 +1,39 @@
 # Final schema necessity review
 
-**99 target tables: 9 V1, 90 proposed.** Reviewed the original 96-entry dictionary and its 191 named FK references against the module diagrams, lifecycle, atomic posting, authorization, recovery and reporting rules. A named FK here counts each explicitly marked reference once; inherited school ownership and extra composite predicates are additional requirements. Existence of an FK target alone cannot establish same-student, same-account, same-year or same-purpose consistency.
+## S2.1 catalog reconciliation
+
+The current [dictionary](dictionary.md) and [ER diagrams](relationships.md) are the proposed target. At baseline `0780303`, V1 defines nine finance tables and ten physical FK constraints. V2 adds a migration-attestation view and hardens privileges. The Flyway metadata table and view are outside the business catalog. The working design totals **104 tables**, including those nine. The other **95** are future relations. This is a source-based inventory. No deployed database was inspected.
+
+The baseline count of **208 named foreign-key references** counts each explicit column arrow inside a dictionary entry’s columns or target additions. The revised count is **237** on the same basis. Composite tenant predicates do not count as separate arrows. The common school FK adds one per tenant table (95 previously, 100 now), giving 303 and 337 respectively under the dictionary convention. Physical implementation may add stronger composite constraints and must be recounted from migrations. JSON material terms, unique indexes and polymorphic targets are outside this count.
+
+| Disposition | Tables | Old named references | Revised named references |
+|---|---:|---:|---:|
+| Retained without an S2 definition change | 82 | 165 | 165 |
+| Modified | 10 | 26 | 36 |
+| Removed from the target | 7 | 17 | 0 |
+| New in S2.1 | 12 | 0 | 36 |
+
+**Retained without an S2 definition change**
+
+`academic_transition_items`, `academic_transitions`, `academic_years`, `actor_identities`, `app_users`, `approval_challenges`, `approval_sessions`, `approval_tokens`, `audit_logs`, `categories`, `chart_of_accounts`, `cheques`, `classes`, `communication_policies`, `concession_awards`, `contact_changes`, `contact_destinations`, `delivery_attempts`, `document_access_grants`, `document_sequences`, `documents`, `effect_receipts`, `employees`, `expenses`, `fee_adjustments`, `fee_assignments`, `fee_concessions`, `fee_installment_templates`, `fee_installments`, `fee_payments`, `fee_structure_items`, `fee_structures`, `financial_accounts`, `financial_days`, `financial_events`, `financial_years`, `guardians`, `import_batches`, `import_rows`, `income_records`, `internal_transfers`, `invitations`, `journal_entries`, `journal_lines`, `journal_reversals`, `management_contacts`, `membership_events`, `membership_permissions`, `notification_requests`, `outbox_events`, `payment_allocations`, `payment_methods`, `payroll_periods`, `platform_operators`, `posting_counters`, `promotion_mappings`, `purchase_sources`, `receipts`, `refund_allocations`, `refunds`, `report_snapshots`, `retention_holds`, `salary_adjustments`, `salary_allocations`, `salary_components`, `salary_payments`, `salary_records`, `salary_structure_items`, `salary_structures`, `school_memberships`, `school_settings`, `schools`, `sections`, `student_enrollments`, `students`, `subledger_corrections`, `vendor_credits`, `vendor_invoices`, `vendor_payment_allocations`, `vendor_payments`, `vendors`, `workflow_submissions`.
+
+**Modified**
+
+`approval_applications`, `approval_decisions`, `approval_requests`, `approval_versions`, `balance_snapshots`, `day_statements`, `idempotency_requests`, `provider_events`, `reconciliation_records`, `report_runs`.
+
+**Removed from the target**
+
+`bank_balances`, `bank_connections`, `bank_consents`, `bank_import_exceptions`, `bank_imports`, `bank_matches`, `bank_sync_runs`.
+
+**New in S2.1**
+
+`bank_account_permissions`, `bank_change_closings`, `bank_change_reports`, `bank_observation_changes`, `bank_observation_drafts`, `bank_observation_policies`, `bank_observation_reservations`, `bank_observation_reviews`, `bank_observation_revisions`, `bank_observation_slots`, `bank_observation_unavailability`, `report_observation_inputs`.
+
+The seven removed definitions described remote connection, consent, fetch progress, imported transactions, bank-supplied balances, ledger-line matching and import exceptions. Their proposed replacements collect independently verified manual evidence. Slot grants and policies establish authority. Slots, drafts, unavailability and immutable submissions record observations. Changes, reservations and approval bindings govern corrections. Closing/report references and frozen report inputs govern amendments. Internal bank books, transfers, cheques, settlements, student imports, messaging consent, outbox delivery and notification callbacks keep their distinct purposes.
+
+## Historical Phase 1.3 review
+
+**Historical Phase 1.3 baseline at `0780303`: 99 target tables, nine V1 and 90 proposed.** Reviewed the original 96-entry dictionary and its 191 named FK references against the module diagrams, lifecycle, atomic posting, authorization, recovery and reporting rules. A named FK here counts each explicitly marked reference once; inherited school ownership and extra composite predicates are additional requirements. Existence of an FK target alone cannot establish same-student, same-account, same-year or same-purpose consistency.
 
 ## Disposition of the original catalog
 
@@ -21,7 +54,7 @@ Every original table is named below. Retain means there is a concrete invariant,
 | employees, salary_structures, salary_structure_items, payroll_periods, salary_records, salary_components, salary_adjustments, salary_payments, salary_allocations | Retain employee identity, configurable rates, period gate, frozen obligations and actual calculated components, corrections and settlement history. Scheduled rates alone cannot reproduce historical pay after overrides. |
 | management_contacts, contact_destinations, contact_changes, communication_policies | Retain authority version, verified channel, dual-controlled recovery history and purpose-specific delivery entitlement. Principal report receipt gives no correspondent decision power. |
 | approval_requests, approval_versions, approval_tokens, approval_sessions, approval_challenges, approval_decisions, approval_applications | Retain lineage, frozen proposal, one-use exchange, constrained session, rate-limited proof, immutable decision and business execution result. Merging them obscures replay windows or the difference between approved and applied. |
-| bank_connections, bank_consents, bank_sync_runs, bank_imports, bank_balances, bank_matches, bank_import_exceptions | Retain conditionally for scope, expiry, pagination, transaction evidence, as-of balance, matched book legs and ambiguous identities. Defer all provider activation; deduplication by amount/date would destroy evidence. |
+| bank_connections, bank_consents, bank_sync_runs, bank_imports, bank_balances, bank_matches, bank_import_exceptions | Previously conditional. S2.1 removes all seven from the target. The historical proposal is retained in the baseline revision. |
 | documents, document_access_grants, report_runs, report_snapshots, retention_holds | Retain object provenance, revocable recipient access, requested report cutoff, frozen operational data and privileged disposal restrictions. A signed URL alone cannot express these lifecycles. |
 | outbox_events, notification_requests, delivery_attempts, provider_events | Retain committed business intent, per-recipient authorization, send attempts and independently deduplicated callback evidence. No channel-specific duplicate tables. |
 | workflow_submissions, effect_receipts | Retain conditionally for receiver-side submission identity and external-effect identity. A workflow can perform multiple effects, and a lost acknowledgement needs reconciliation. Formal DF-01–DF-12 reconciliation is outstanding. |
