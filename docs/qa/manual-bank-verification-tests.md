@@ -1,6 +1,8 @@
 # Manual bank balance verification
 
-Assignment 01 supersedes the provider portions of [BR-10 and BR-24](../architecture/business-rules.md). Bank APIs, provider authentication, automatic synchronization and statement imports are cancelled. No bank connection or provider fixture belongs in these tests. The rule numbers below refer only to existing controls for authority, separation of duties, discrepancies, delivery and tenancy. The twice-daily requirement comes from the assignment. No new business-rule identifier has been assigned.
+The [S2 correction architecture](../operations/manual-bank-verification/README.md) and [51-case QA matrix](manual-bank-correction-cases.md) extend B01–B14 with immutable revisions, independent correction approval, closing and recovery. These are planned implementation checks.
+
+Assignment 01 withdrew provider banking. S2.1 updates [BR-10 and BR-24](../architecture/business-rules.md). Bank APIs, provider authentication, automatic synchronization and statement imports are cancelled. No bank connection or provider fixture belongs in these tests. The rule numbers below refer only to existing controls for authority, separation of duties, discrepancies, delivery and tenancy. The twice-daily requirement comes from the assignment. No new business-rule identifier has been assigned.
 
 Use a simulated working day, separate A and B accounts, an A accountant, an independent A correspondent and a local mail sink. Establish a baseline of 1000.00 in A's authoritative bank book. The correspondent initiates or authorizes a request. The accountant enters the observed balance manually in the morning and evening. Email the submitted balance to the authorized correspondent for independent verification. Snapshot journal IDs, totals and book balances before and after **every** row. They must remain identical even after approval, rejection or correction. Capture redacted mail evidence only.
 
