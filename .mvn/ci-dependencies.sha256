@@ -215,6 +215,7 @@ a2af247ec4db6eb8947e18e23e0433e4871a7c5d0a40e1f92e46ede54ae1defe  org/apache/com
 31a68daabb4b361453788b9045ac87a6ae87c705e578facd99e4d9ddb6a481e9  org/apache/commons/commons-parent/105/commons-parent-105.pom
 1e1f7de9370a7b7901f128f1dacd1422be74e3f47f9558b0f79e04c0637ca0b4  org/apache/commons/commons-parent/48/commons-parent-48.pom
 75dbe8f34e98e4c3ff42daae4a2f9eb4cbcd3b5f1047d54460ace906dbb4502e  org/apache/commons/commons-parent/52/commons-parent-52.pom
+000d8187952b223702fde296df799563f35de82ce72adb4e7bf157342378fbe3  org/apache/commons/commons-parent/54/commons-parent-54.pom
 6f19638994e8357b4ed734696f992057efaafa1235673998133299798e2ccddb  org/apache/commons/commons-parent/64/commons-parent-64.pom
 d50da9c39bdca823d618d1b4a03b73f196497fcb8616fd0da727c8623592a9bb  org/apache/commons/commons-parent/69/commons-parent-69.pom
 95b7be70f316ae4ca22f6fbdd08de2182e87cd874a650de7c3d3386a747a82a3  org/apache/commons/commons-parent/71/commons-parent-71.pom
@@ -223,6 +224,8 @@ d50da9c39bdca823d618d1b4a03b73f196497fcb8616fd0da727c8623592a9bb  org/apache/com
 348d4e7c131be6114c854a719ce7a44307a7c39bd366084977b24fd29ad0edb4  org/apache/commons/commons-parent/81/commons-parent-81.pom
 d189ff2c0027e96bb65d31e6f227ed2af966169b36af1e973dd5ba08926dc7b5  org/apache/commons/commons-parent/85/commons-parent-85.pom
 d40318527f56033e0ff0789971cc38c856aa99a685eea11270814e7f1eda9fba  org/apache/commons/commons-parent/98/commons-parent-98.pom
+770cd903fa7b604d1f7ef7ba17f84108667294b2b478be8ed1af3bffb4ae0018  org/apache/commons/commons-text/1.10.0/commons-text-1.10.0.jar
+388dd52348ba1842aa38aeb897c91d270b14661eb875a20fd98031535ab27567  org/apache/commons/commons-text/1.10.0/commons-text-1.10.0.pom
 aa44eb52bfdfe61d27b3e450d2b348d88deaa3437ab4d9d49a84095348f9f6fb  org/apache/groovy/groovy-bom/4.0.27/groovy-bom-4.0.27.pom
 481e79dd51cb00e58123b0a1c4c67dcc60a264ba7cb09fb6084c2b90f76675cc  org/apache/groovy/groovy-bom/5.1.3/groovy-bom-5.1.3.pom
 a97cf14e783d7c07ac59194a3033752eb6c229f5f8c970fb3791812e2ffcfea2  org/apache/httpcomponents/client5/httpclient5-parent/5.6.5/httpclient5-parent-5.6.5.pom
@@ -400,6 +403,8 @@ b90579bc652eac7331436e0a25533fce14130b9c6e015f2dd3a3d4bb07e942b7  org/eclipse/si
 8f3c2568828b08ae17020f5193ffe5791a215b2bdd40254c6e61f8edff80ec89  org/flywaydb/flyway-core/12.11.0/flyway-core-12.11.0.pom
 38836ae3d6851869e7235d5e2093c0eb4c45b97507b625de5cc38701f56a0439  org/flywaydb/flyway-database-postgresql/12.11.0/flyway-database-postgresql-12.11.0.jar
 5b85d197404e2df590790defe35de030631150874eb508c90bc8f1855006a751  org/flywaydb/flyway-database-postgresql/12.11.0/flyway-database-postgresql-12.11.0.pom
+771e0808a1e6fd017f2958cb2db186004707f6fcdf20e44a0ac66fda8bbd27dd  org/flywaydb/flyway-maven-plugin/12.11.0/flyway-maven-plugin-12.11.0.jar
+b3aab00278ddfb4bcea03b1e1e565e3d6a7584ed1fcde11956cd65476af908b0  org/flywaydb/flyway-maven-plugin/12.11.0/flyway-maven-plugin-12.11.0.pom
 85738eb7287586a94eba6fa4cbe56d1fb939f608d3e6763bdf9da70cc95e38eb  org/flywaydb/flyway-parent/12.11.0/flyway-parent-12.11.0.pom
 f1b97cda5ce02447a2a5ae548ca0562c09a71b91083c02a260dbf236ac663490  org/glassfish/jaxb/jaxb-bom-ext/4.0.9/jaxb-bom-ext-4.0.9.pom
 a4f7de9940a5b8faed3491d36dbe70cee67452fe7a864f3501e6541110f37d1e  org/glassfish/jaxb/jaxb-bom/4.0.9/jaxb-bom-4.0.9.pom
@@ -459,6 +464,7 @@ ed2dcc7855bd460bccc93a1bf0c962e63b566ff7d8f1ded0f1f2593ba8183aaf  org/junit/juni
 5706e8f29a0a07f56efbbea4a0670793414194bb8d24d8143ba1e787a2f32856  org/junit/junit-bom/5.14.4/junit-bom-5.14.4.pom
 cd14aaa869991f82021c585d570d31ff342bcba58bb44233b70193771b96487b  org/junit/junit-bom/5.7.2/junit-bom-5.7.2.pom
 77144432ffc68bd98a790ab1069619d91032cfc0e4e13c08163aa03da36fd6e2  org/junit/junit-bom/5.8.0-M1/junit-bom-5.8.0-M1.pom
+b163c1cfc8fc1fd58b457a00d586c04c46e986d75904e9ca54c03a97d65b496c  org/junit/junit-bom/5.9.1/junit-bom-5.9.1.pom
 4d0329cd9e72f2420e5ca15724cbfe6ffa6e5fd2888361516271190fdc342ed7  org/junit/junit-bom/5.9.3/junit-bom-5.9.3.pom
 a655b6a5dc00d1bebc91fb2b15c0c7e8aeac9d6bdcf879595505370e27530287  org/junit/junit-bom/6.0.3/junit-bom-6.0.3.pom
 a9000043610a3e90c852e779a6b1a8eb724a9f312cf5f7ddd57862b010c65dc8  org/junit/junit-bom/6.1.3/junit-bom-6.1.3.pom
@@ -699,9 +705,18 @@ ab53f259ab5f6483d3dbb0235469e078d4a22cfd890771ab04f87db3a5b46067  org/vafer/jdep
 e982eadc788c69cf2e4de50a9f632b182c31dba50612830d348fc4b4ba8dd7d6  org/yaml/snakeyaml/2.2/snakeyaml-2.2.pom
 2e194eba45a67dee19a4e272f4a04b18de8054e9f598b094382f6dae0b0e4b5e  org/yaml/snakeyaml/2.7/snakeyaml-2.7.jar
 59e8bbfd43e3541c1a3e26f168c95ec8fee0076db91acfa4d78ede95509f26b4  org/yaml/snakeyaml/2.7/snakeyaml-2.7.pom
+3bda1cd6eff0a8d47bdfcaeae7c2bd5311d6c8ed494ef5f3e51029bb44aa9bdf  tools/jackson/core/jackson-core/3.1.4/jackson-core-3.1.4.jar
+d86a63a4ec4f7af952c18bade5d5cc20f487303d0665b3ed4bc6c0073c734571  tools/jackson/core/jackson-core/3.1.4/jackson-core-3.1.4.pom
 762caa009970e8c35527fcc2cfbde50afed0d6a195ee4a7fac22d80fea72c471  tools/jackson/core/jackson-core/3.1.8/jackson-core-3.1.8.jar
 885c40a7c4dce4cdf01db37fb26c167cdbe1d484595c76e486185b265bb944d7  tools/jackson/core/jackson-core/3.1.8/jackson-core-3.1.8.pom
+14034bfdf392b6ebec1b4bb6c1de29d604f0aa97251259a19d5f19af8719bb20  tools/jackson/core/jackson-databind/3.1.4/jackson-databind-3.1.4.jar
+057227a07cd44ad153fa87dbbd822a589cc06f5f5d22fb89218901d64b8ceca4  tools/jackson/core/jackson-databind/3.1.4/jackson-databind-3.1.4.pom
 2e7583c96f3eaf11591a727c75278b25a0f1227d29a7c5e8306f252f441bfb58  tools/jackson/core/jackson-databind/3.1.8/jackson-databind-3.1.8.jar
 7bd811df071f16dc84d9e6767efa69fa4d2c17feb174c3d80b8f67ab779619e6  tools/jackson/core/jackson-databind/3.1.8/jackson-databind-3.1.8.pom
+b15c504d7587ec2880f07b9e48b23dd8bae91fff4011eca2129e29cbbbeda519  tools/jackson/dataformat/jackson-dataformat-toml/3.1.4/jackson-dataformat-toml-3.1.4.jar
+b7fff963e5b1a131cac5bb311a2d458962d18cb98961692badd1877ccffe8bac  tools/jackson/dataformat/jackson-dataformat-toml/3.1.4/jackson-dataformat-toml-3.1.4.pom
+ee5698273bb1293dd24508c713028f526106c6e4c5f65453558846f2cb7f5a36  tools/jackson/dataformat/jackson-dataformats-text/3.1.4/jackson-dataformats-text-3.1.4.pom
+7d91ab741bc84ec8ea4612308113a404f45dd71b91433985dd2c4c784af05479  tools/jackson/jackson-base/3.1.4/jackson-base-3.1.4.pom
 282090b4c492ac40162d73d5a7181e9476d40e9b50bc690b171dab745b8ce278  tools/jackson/jackson-base/3.1.8/jackson-base-3.1.8.pom
+2c3b8467259514f24941ec1bd43863c6129045f653ad06a670025aa8481e904e  tools/jackson/jackson-bom/3.1.4/jackson-bom-3.1.4.pom
 7d30fd957d415689e8684c887a742d11236d5166813ac87302dffa4787ea81c8  tools/jackson/jackson-bom/3.1.8/jackson-bom-3.1.8.pom
