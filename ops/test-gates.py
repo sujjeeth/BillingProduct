@@ -7,6 +7,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 checker = Path(__file__).with_name("check-reports.py").resolve()
+subprocess.run([sys.executable, "-B", checker.with_name("test-migration-plan.py")], check=True)
 with tempfile.TemporaryDirectory() as directory:
     root = Path(directory)
     for source in [*Path("target").glob("*-reports/TEST-*.xml"),
@@ -14,8 +15,11 @@ with tempfile.TemporaryDirectory() as directory:
         (root / source.parent).mkdir(parents=True, exist_ok=True)
         shutil.copy(source, root / source)
     target = root / "target/failsafe-reports/TEST-com.schoolbilling.FoundationIT.xml"
+    migrations = target.with_name("TEST-com.schoolbilling.MigrationIT.xml")
+    migration_report = migrations.read_bytes()
     original = target.read_bytes()
-    for case in ("complete", "missing", "omitted", "skipped", "inconsistent", "failure", "error", "missing inventory"):
+    for case in ("complete", "missing", "omitted", "skipped", "inconsistent", "failure", "error",
+                 "missing migration suite", "missing inventory"):
         tree = ET.fromstring(original)
         if case == "omitted":
             tree.remove(tree.find("testcase"))
@@ -29,7 +33,11 @@ with tempfile.TemporaryDirectory() as directory:
         target.write_bytes(ET.tostring(tree))
         if case == "missing":
             target.unlink()
-        result = subprocess.run([sys.executable, checker], cwd=root, capture_output=True)
+        if case == "missing migration suite":
+            migrations.unlink()
+        else:
+            migrations.write_bytes(migration_report)
+        result = subprocess.run([sys.executable, "-B", checker], cwd=root, capture_output=True)
         if (result.returncode == 0) != (case == "complete"):
             raise SystemExit(f"Unexpected evidence gate result for {case}")
         print("PASS", case)

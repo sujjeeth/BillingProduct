@@ -2,10 +2,20 @@
 from pathlib import Path
 import json
 import xml.etree.ElementTree as ET
+import migration_plan
 
 required = {
     "auth.infrastructure.HostedAuthTest": {"rejectsHostedAuthDowngrades"},
     "shared.persistence.DeploymentTest": {"rejectsUnsafeProductionInputs", "enforcesHostedTrustAndPoolBounds"},
+    "shared.persistence.MigrationContractTest": {
+        "rejectsHistoricalEditsAndMissingFiles", "rejectsDuplicateOrOutOfOrderVersions",
+        "rejectsMalformedRegistryAndVersionMismatch"},
+    "MigrationIT": set("""
+        rejectsMissingUnexpectedAndMisidentifiedHistory rejectsTableColumnAndIndexDrift
+        rejectsMissingUnvalidatedOrSingleColumnTenantKeys rejectsPolicyDefinitionAndForceDrift
+        rejectsPrivilegesOwnershipAndRoutineDrift upgradesPopulatedV2AfterInterruptionAndSerializesMigrators
+        upgradesPopulatedV1ThroughBothViews rollsBackFailedTransactionalDdl unavailableDatabasePreventsMigration
+    """.split()),
     "MoneyTest": set("""preservesExactPaise rejectsFractionalPaise enforcesDatabasePrecision
         acceptsBothSignedPrecisionLimitsAndRejectsOneExtraPaise""".split()),
     "ArchitectureTest": {"modulesHaveNoCycles", "externalDependenciesUsePublicModuleInterfaces", "recognizesEveryApplicationModule"},
@@ -52,3 +62,4 @@ for path in Path("target").glob("*-reports/TEST-*.xml"):
 bom = json.loads(Path("target/classes/META-INF/sbom/application.cdx.json").read_text(encoding="utf-8"))
 if not any(c["name"] == "spring-security-core" for c in bom["components"]):
     raise SystemExit("Incomplete dependency inventory")
+migration_plan.verify()

@@ -34,6 +34,10 @@ final class LocalFoundation implements AutoCloseable {
     final int initialMigrations;
 
     LocalFoundation() throws Exception {
+        this("latest");
+    }
+
+    LocalFoundation(String target) throws Exception {
         db = new PostgreSQLContainer(DockerImageName.parse("postgres@sha256:b60e90042aa6b8dbecd58e224b3e36114dbf8ad754465264c2476ad58a86e45c"))
                 .withDatabaseName("schoolbilling_local").withUsername("bootstrap_local")
                 .withPassword(UUID.randomUUID().toString())
@@ -42,8 +46,7 @@ final class LocalFoundation implements AutoCloseable {
                 .withCopyFileToContainer(MountableFile.forHostPath("ops/local/01-roles.sql"),
                         "/docker-entrypoint-initdb.d/01-roles.sql");
         db.start();
-        flyway = Flyway.configure().dataSource(db.getJdbcUrl(),"finance_migrator",migrationPassword)
-                .defaultSchema("finance_history").createSchemas(false).cleanDisabled(true).load();
+        flyway = migrations().target(target).load();
         initialMigrations = flyway.migrate().migrationsExecuted;
         try (var bootstrap = bootstrap(); var statement = bootstrap.createStatement()) {
             statement.execute(Files.readString(Path.of("ops/local/seed.sql")));
@@ -58,6 +61,12 @@ final class LocalFoundation implements AutoCloseable {
             try (var stream = exchange.getResponseBody()) { stream.write(body); }
         });
         jwks.start();
+    }
+
+    org.flywaydb.core.api.configuration.FluentConfiguration migrations() {
+        return Flyway.configure().dataSource(db.getJdbcUrl(), "finance_migrator", migrationPassword)
+                .defaultSchema("finance_history").createSchemas(false).cleanDisabled(true)
+                .outOfOrder(false).validateMigrationNaming(true);
     }
 
     Connection bootstrap() throws SQLException {
