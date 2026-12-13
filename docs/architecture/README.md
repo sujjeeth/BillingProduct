@@ -1,6 +1,8 @@
 # Phase 1.3 · School finance database architecture
 
-**S3.4 database security.** V6 changes policies and audit access. The local release includes nine V1, four V4 and one V5 business table. This package specifies a target of 104 tables with 237 named FK references, including those 14, across the existing Java 21 modular monolith. It is a dependency-ordered design for the five-school pilot and subsequent twenty-school workload tests. Each implementing migration has a separate verification gate.
+**[S3.5 integration acceptance](shared-database-acceptance.md)** is the current release assessment. Use its local, GitHub, staging and production decisions separately. Earlier acceptance documents are dated snapshots.
+
+V6 changes policies and audit access. The local release includes nine V1, four V4 and one V5 business table. This package specifies a target of 104 tables with 237 named FK references, including those 14, across the existing Java 21 modular monolith. It is a dependency-ordered design for the five-school pilot and subsequent twenty-school workload tests. Each implementing migration has a separate verification gate.
 
 | Requested deliverable | Document |
 |---|---|
@@ -37,7 +39,7 @@
 
 - [Release manifest, generated registry and dependency graph](migration-registry.md)
 - [Attestation, package gates, sequencing and recovery](migration-foundation.md)
-- [Nishanth and Dhanusri handoffs and S3.2 readiness](persistence-handoffs.md)
+- [Developer handoffs and integration dependencies](persistence-handoffs.md)
 - [Local verification and edge-case evidence](migration-acceptance.md)
 
 ## Finalization and foundation audit
@@ -51,7 +53,7 @@
 
 Daily operations records two manual observation slots per applicable bank account and business day. The S2 proposal covers correction authority, immutable evidence, closing and recovery. See the [architecture and policy decisions](../operations/manual-bank-verification/README.md), [Nishanth’s API handoff](../operations/manual-bank-verification/api-handoff.md) and [Dhanusri’s 51 planned acceptance cases](../qa/manual-bank-correction-cases.md). The provider-feed material in the earlier design is historical.
 
-## How a collection moves through the system
+## Proposed collection workflow
 
 An invited accountant selects a school and presents an AAL2 token. The application resolves identity, active membership and capability in the same transaction that sets school context. A posting command serializes that school's financial event, locks the open day and relevant obligations, and checks the remaining collectible amount. It commits the source, allocations, balanced journal, receipt snapshot, audit and outbox together. A receipt renderer can run after commit. A retry resolves the original intent and a reprint uses the same immutable receipt. Reports reconcile open items to the ledger as of a recorded school watermark.
 
@@ -59,8 +61,8 @@ Three kinds of evidence stay distinguishable in queries and reports. **Booked** 
 
 ## Repository assessment
 
-- Inspected the [existing blueprint](../../backend-blueprint.md), [Stage 1 decisions](../architecture.md), [verification report](../verification.md), [actual OpenAPI](../openapi.json), V1 SQL and grants, runtime verification SQL, Java tenant/security/settings/audit implementation, test artifacts, Maven configuration and local Compose bootstrap. The initial Phase 1.3 assessment preceded this integration checkout. Current exposed business operations cover membership, settings and selected academic catalogs. S2.1 reconciles the 95 future table definitions separately from the nine implemented tables.
+- Inspected the [existing blueprint](../../backend-blueprint.md), [Stage 1 decisions](../architecture.md), [verification report](../verification.md), [actual OpenAPI](../openapi.json), V1 SQL and grants, runtime verification SQL, Java tenant/security/settings/audit implementation, test artifacts, Maven configuration and local Compose bootstrap. The initial Phase 1.3 assessment preceded this integration checkout. Current exposed business operations cover membership, settings and selected academic catalogs. The S2.1 count of nine implemented tables was historical. The V6 registry covers 14 implemented and 90 planned tables.
 - Read the 4 December backend engineering master plan from the user's Downloads directory. It retains 15 backend modules and references 17 frontend specifications. Those specifications and a standalone DF-01–DF-12 directive could not be identified in the available project and related inputs. The local starter kit contains the blueprint and Stage 1 prompt. The live OpenAPI anchors current interface claims. Frontend screen-by-screen parity and exact directive mapping remain pending.
 - Examined the separate local DurableFlow README, migration filenames and Java controller/persistence entry points. Its documented repeated-submit behavior and independently committed mock effects require a different integration contract for school financial use. Rights, hosted CI, release revision and tenant adaptation remain gates. [Integration design](integrations.md)
-- The earlier read-only banking proposal was withdrawn. The current scope has zero banking API integration. Internal transfers remain school-book entries. Current V1 stores a fixed accountant role, accountant-only audit FK and school-level membership checks. The design adds permissions, typed actors, independent contact authority and worker identities through future migrations.
+- The earlier read-only banking proposal was withdrawn. The current scope has zero banking API integration. Internal transfers remain school-book entries. V1 retains a fixed accountant role and accountant-only audit FK. V4 implements protected identities, V5 adds explicit grants and V6 rechecks live membership. Independent verification, multi-actor audit and worker authority are future work.
 - The product's Java modules continue to own their business logic. Data constraints may reference another module's table through a school-aware FK. Those constraints do not authorize cross-module Java repository imports or a worker to call posting tables directly. The existing auth, tenant, settings and audit interfaces remain the starting point.

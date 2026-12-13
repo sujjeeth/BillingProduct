@@ -4,7 +4,7 @@ Target physical design for PostgreSQL 17. The nine V1 tables, [four V4 identity 
 
 ## Reading a table entry
 
-Every table has `id uuid PRIMARY KEY DEFAULT gen_random_uuid()` and `created_at timestamptz NOT NULL DEFAULT now()`. Every table except schools, app_users, actor_identities and platform_operators also has `school_id uuid NOT NULL REFERENCES schools(id)`, `UNIQUE(school_id,id)`, forced RLS and no cascading deletes. Those common columns are part of each entry. All unmarked columns are NOT NULL with no default. A trailing ? means NULL is permitted, default NULL. An equals sign gives the only other default. A field written `column→table` is a uuid FK using (school_id,column) to (school_id,id) for tenant targets and (column) to (id) for global targets. Repeated references to immutable historical rows survive retirement. FK actions default to NO ACTION. Parent pointers use the same tenant rule.
+Unless specified otherwise, every table has `id uuid PRIMARY KEY DEFAULT gen_random_uuid()` and `created_at timestamptz NOT NULL DEFAULT now()`. The implemented membership_permissions.created_at uses statement_timestamp() for grant timing. Every table except schools, app_users, actor_identities and platform_operators also has `school_id uuid NOT NULL REFERENCES schools(id)`, `UNIQUE(school_id,id)`, forced RLS and no cascading deletes. Those common columns are part of each entry. All unmarked columns are NOT NULL with no default. A trailing ? means NULL is permitted, default NULL. An equals sign gives the only other default. A field written `column→table` is a uuid FK using (school_id,column) to (school_id,id) for tenant targets and (column) to (id) for global targets. Repeated references to immutable historical rows survive retirement. FK actions default to NO ACTION. Parent pointers use the same tenant rule.
 
 `money2` denotes PostgreSQL numeric(19,2) with a finite-value constraint. The input interface takes an unscaled numeric or decimal string and checks exact paise **before** assignment to typmod, which would otherwise round. Reject NaN and out-of-range values. Manual observations require INR. Negative observations require the scoped authorized overdraft policy for that date. Amounts described as positive must be greater than zero. BigDecimal computations use exact decimal arithmetic.
 
@@ -118,7 +118,7 @@ Verified person linkage for separation of duties (V4, global). Module **auth**. 
 
 - **Columns** `user_id→app_users, identity_hmac bytea, assurance text, verified_at timestamptz, reviewed_by→platform_operators`.
 - **Keys, indexes and rules** G-U(user_id); G-I(identity_hmac); keyed stable identity from trusted registration; restrict lookup to equality inside verifier.
-- **Lifecycle** Verified → superseded only through trusted review.
+- **Lifecycle** Immutable in V4–V6. A future supersession procedure requires trusted review and an approved migration.
 
 ## People and fee schedules
 
@@ -535,7 +535,7 @@ Apply payroll settlement to obligation. Module **salary**. Access **L**, retenti
 Versioned signatory or report recipient principal (V4). Module **approvalnotification**. Access **Q**, retention **P**.
 
 - **Columns** `person_key uuid, kind text, version_no int, identity_hmac bytea, status text, verified_by→platform_operators?, verified_at timestamptz?`.
-- **Keys, indexes and rules** U(person_key,version_no); U(kind) WHERE kind=CORRESPONDENT and status=ACTIVE; trusted identity proof distinct from requesting accountant.
+- **Keys, indexes and rules** U(person_key,version_no); U(kind) WHERE kind=CORRESPONDENT and status=ACTIVE. U(person_key) WHERE status=ACTIVE. An independent verifier must check distinct identity against the exact requester before approval.
 - **Lifecycle** PENDING → ACTIVE → SUPERSEDED/REVOKED; retain old versions.
 
 ### contact_destinations

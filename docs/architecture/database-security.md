@@ -37,6 +37,8 @@ The [release catalog](../../src/main/resources/db/verify_runtime.sql) covers 14 
 
 The three candidate policies and V5 grant policy are permissive SELECT policies for finance_runtime only. Four V4 restrictive ALL policies deny reads and writes even under an accidental table grant. V1's six permissive current_school policies require the resolved school on reads and writes. [V6](../../src/main/resources/db/migration/V6__live_school_authority.sql) adds a restrictive ALL policy to each of those six tables. The membership subquery is itself RLS-filtered. The audit rule also matches membership_id. PostgreSQL combines permissive alternatives with OR and restrictive rules with AND. An ALL policy without a separate WITH CHECK uses its USING condition for new rows. No runtime tenant reassignment, DELETE, administrative grant, history rewrite, TRUNCATE, TRIGGER, REFERENCES or MAINTAIN is allowed. See [PostgreSQL row security](https://www.postgresql.org/docs/17/ddl-rowsecurity.html).
 
+The proposed school Audit Logs page cannot use the current runtime projection. S4 must define and enforce the unavailable AUDIT_READ capability and school and field restrictions. S6 must provide a separately reviewed reporting path with typed actor attribution, redaction, bounded pagination, export controls and access evidence. Test another membership, inactive actors, foreign rows and historical retention. Keep V6 reads limited to own correlation metadata.
+
 ## Effective privilege matrix
 
 | Principal | Allow | Enforced exclusions and trust |

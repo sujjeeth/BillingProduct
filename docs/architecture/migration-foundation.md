@@ -1,4 +1,6 @@
-# Shared migration foundation · S3.4
+# Shared migration foundation · V6
+
+See [final S3 integration acceptance](shared-database-acceptance.md) for the combined scenarios and recovery rehearsal.
 
 The [release manifest](../../src/main/resources/db/migration-registry.tsv) identifies executable versions. The [dependency registry](migration-registry.md) records the DDL order, table owners, all named child-to-parent edges, tenant scope, access families and links to the per-table constraint and index specifications. Combine each row with the gates below and the [role matrix](security.md). Sujjeeth owns SQL integration, version allocation and approval. [Developer contracts](persistence-handoffs.md) define the next work.
 

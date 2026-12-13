@@ -1,6 +1,6 @@
 # Shared identity · S3.2
 
-[Release V4](../../src/main/resources/db/migration/V4__shared_identity.sql) implements four existing dictionary entries. Together with the nine V1 tables, the application has 13 of 104 designed business tables. The [registry](migration-registry.md) leaves 91 for later work. No new credential, employee, contact channel, session or permission store is introduced.
+[Release V4](../../src/main/resources/db/migration/V4__shared_identity.sql) implements four existing dictionary entries. At V4 the application had 13 of 104 designed business tables. The [current registry](migration-registry.md) includes V5 permissions and V6 policy changes, with 14 implemented and 90 planned. No new credential, employee, contact channel, session or permission store is introduced.
 
 ## Which identity belongs where
 
@@ -46,6 +46,6 @@ Retain accountant attribution in audit_logs. Operator-attributed changes use mem
 4. For future reconciliation require independent evidence and approval, resolve the exact account and reviewer, verify capability, and record a controlled, correlated change with an approved provisioning procedure. For aliases, create separate account links to the same verified proof. Reject mismatches and ambiguous identity. Confirm the operator, subject and contact version again before committing. No production reconciliation procedure is deployed in this release.
 5. Revalidate Flyway, the 316 catalog entries, runtime and readiness. Restore traffic only after checks pass. On a failure retain the previous release, verify transactional rollback and investigate. Never rewrite history or auto-repair checksums.
 
-## S3.3 gate
+## Historical S3.3 entry gate
 
 Ready to design and test server-owned operation permissions, scoped operator provisioning and event history. The minimum next review must settle capability vocabulary, dual control, authoritative lifecycle commands, grant/revocation concurrency and audit evidence. Employee association, S5 correspondent authentication, principal delivery, full approval persistence, multi-actor audit, idempotency, workflow execution and financial posting remain gated. See [developer handoffs](persistence-handoffs.md) and [test evidence](identity-acceptance.md).

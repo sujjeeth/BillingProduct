@@ -2,7 +2,7 @@
 
 ## S2.1 catalog reconciliation
 
-The current [dictionary](dictionary.md) and [ER diagrams](relationships.md) are the proposed target. At baseline `0780303`, V1 defines nine finance tables and ten physical FK constraints. V2 adds a migration-attestation view and hardens privileges. The Flyway metadata table and view are outside the business catalog. The working design totals **104 tables**, including those nine. The other **95** are future relations. This is a source-based inventory. No deployed database was inspected.
+The current [dictionary](dictionary.md) and [ER diagrams](relationships.md) are the proposed target. At baseline `0780303`, V1 defines nine finance tables and ten physical FK constraints. V2 adds a migration-attestation view and hardens privileges. The Flyway metadata table and view are outside the business catalog. The working design totals **104 tables**, including those nine. At that point **95** were planned. V4 and V5 subsequently added five. The [S3.5 inventory](shared-database-acceptance.md#physical-inventory) checks 14 implemented and 90 remaining on disposable PostgreSQL.
 
 The baseline count of **208 named foreign-key references** counts each explicit column arrow inside a dictionary entry’s columns or target additions. The revised count is **237** on the same basis. Composite tenant predicates do not count as separate arrows. The common school FK adds one per tenant table (95 previously, 100 now), giving 303 and 337 respectively under the dictionary convention. Physical implementation may add stronger composite constraints and must be recounted from migrations. JSON material terms, unique indexes and polymorphic targets are outside this count.
 

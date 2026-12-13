@@ -1,5 +1,6 @@
 package com.schoolbilling;
 
+import com.schoolbilling.settings.SchoolSettings;
 import com.schoolbilling.tenant.Permission;
 import com.schoolbilling.tenant.SchoolAccess;
 import java.sql.Connection;
@@ -46,6 +47,7 @@ class AuthorizationIT {
     private final UUID subject=UUID.randomUUID(), user=UUID.randomUUID(), member=UUID.randomUUID();
 
     @Autowired SchoolAccess access;
+    @Autowired SchoolSettings settings;
     @Autowired DataSource pool;
     @Autowired JdbcClient jdbc;
     @Autowired JwtDecoder decoder;
@@ -195,6 +197,45 @@ class AuthorizationIT {
                 assertEquals(UNAVAILABLE,actor.decide(operation));
             return null;
         });
+    }
+
+    @Test void oneVerifiedSubjectKeepsGrantsAndAuditSeparateAcrossSchoolSwitches() throws Exception {
+        UUID second=UUID.randomUUID(), correlation=UUID.randomUUID();
+        LOCAL.admin(ASSIGN,second,SCHOOL_B,user,"ACCOUNTANT");
+        grant(SETTINGS_READ);
+        grant(SETTINGS_UPDATE);
+        var token=decoder.decode(LOCAL.token(subject,c -> {}));
+        assertEquals("aal2",token.getClaimAsString("aal"));
+        UUID verified=UUID.fromString(token.getSubject());
+        int backend=jdbc.sql("SELECT pg_backend_pid()").query(Integer.class).single();
+
+        // Exercise the existing service and its mandatory audit append, without enabling S4.
+        var before=settings.get(verified,SCHOOL_A);
+        var after=settings.update(verified,SCHOOL_A,"Integration school",before.version(),correlation);
+        assertEquals(before.version()+1,after.version());
+        for (UUID school : List.of(SCHOOL_A,SCHOOL_B,SCHOOL_A)) {
+            boolean first=SCHOOL_A.equals(school);
+            access.readAsAccountant(verified,school,actor -> {
+                assertEquals(user,actor.userId());
+                assertEquals(first ? member : second,actor.membership().membershipId());
+                assertEquals(backend,jdbc.sql("SELECT pg_backend_pid()").query(Integer.class).single());
+                assertEquals(first ? GRANTED : DENIED,actor.decide(SETTINGS_READ));
+                assertEquals(first ? GRANTED : DENIED,actor.decide(SETTINGS_UPDATE));
+                assertEquals(school,jdbc.sql("SELECT school_id FROM finance.school_settings").query(UUID.class).single());
+                // Deliberately omit the school filter to check the database boundary.
+                assertEquals(first ? List.of(member) : List.of(),jdbc.sql(
+                        "SELECT membership_id FROM finance.audit_logs WHERE correlation_id=?")
+                        .param(correlation).query(UUID.class).list());
+                return null;
+            });
+            assertTrue(jdbc.sql("""
+                    SELECT pg_backend_pid()=? AND nullif(current_setting('app.school_id',true),'') IS NULL
+                        AND nullif(current_setting('app.request_school',true),'') IS NULL
+                        AND nullif(current_setting('app.subject',true),'') IS NULL
+                        AND NOT EXISTS (SELECT permission FROM finance.membership_permissions)
+                        AND NOT EXISTS (SELECT membership_id FROM finance.audit_logs)
+                    """).param(backend).query(Boolean.class).single());
+        }
     }
 
     @Test void accountAliasesAndUnverifiedOperatorsCannotSelfAssign() throws Exception {
