@@ -1,0 +1,41 @@
+"""Offline collision, graph and immutable-release checks for the shared migration registry."""
+import unittest
+from unittest.mock import patch
+
+import migration_plan as plan
+
+
+class MigrationPlanTests(unittest.TestCase):
+    def test_reconciles_releases_and_every_planned_relation(self):
+        plan.verify()
+
+    def test_same_number_on_two_branches_requires_joint_resolution(self):
+        baseline = plan.versions({"V1__school.sql": b"one\n"})
+        lead = plan.versions({"V1__school.sql": b"one\r\n", "V2__actors.sql": b"two\n"})
+        plan.compare(baseline, lead)
+        for other in ({"V2__approval.sql": b"two\n"}, {"V2__actors.sql": b"different\n"}):
+            with self.assertRaisesRegex(ValueError, "Conflicting V2"):
+                plan.compare(lead, plan.versions(other))
+
+    def test_duplicate_identifiers_and_unversioned_sql_rejected(self):
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            plan.versions({"V4__first.sql": b"x", "V4__second.sql": b"y"})
+        for name in ("V01__alias.sql", "V3_1__side.sql", "R__unregistered.sql", "beforeMigrate.sql"):
+            with self.assertRaisesRegex(ValueError, "Noncanonical"):
+                plan.versions({name: b"x"})
+
+    def test_missing_parent_or_early_fk_rejected(self):
+        for parent in ("unknown_table", "employees"):
+            entries = plan.dictionary()
+            entries["school_memberships"][2].append(("premature", parent, ""))
+            with self.assertRaisesRegex(ValueError, "Unresolved parent"):
+                plan.check_graph(entries)
+
+    def test_cycle_requires_reviewed_link_barrier(self):
+        with patch.dict(plan.LATE, {}, clear=True):
+            with self.assertRaisesRegex(ValueError, "Unresolved parent"):
+                plan.check_graph(plan.dictionary())
+
+
+if __name__ == "__main__":
+    unittest.main()

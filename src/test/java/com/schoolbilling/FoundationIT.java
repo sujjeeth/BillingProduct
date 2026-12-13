@@ -537,7 +537,7 @@ class FoundationIT {
         }
     }
     @Test void migratesEmptyDatabaseAndValidatesSecondStartup() {
-        assertEquals(2,LOCAL.initialMigrations);
+        assertEquals(3,LOCAL.initialMigrations);
         LOCAL.flyway.validate();
         assertEquals(0,LOCAL.flyway.migrate().migrationsExecuted);
         try (var second = new SpringApplicationBuilder(SchoolBillingApplication.class).profiles("test").run("--server.port=0",

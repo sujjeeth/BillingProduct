@@ -3,6 +3,8 @@ $ErrorActionPreference = 'Stop'
 $project = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 Push-Location $project
 try {
+    python -B ops/migration_plan.py
+    if ($LASTEXITCODE -ne 0) { throw 'Migration registry verification failed' }
     if (Test-Path Env:DOCKER_HOST) { throw 'Use the local Docker Desktop context' }
     $endpoint = docker context inspect --format '{{.Endpoints.docker.Host}}'
     if ($LASTEXITCODE -ne 0 -or $endpoint -notmatch '^(npipe:|unix:)') { throw 'Local Docker engine required' }

@@ -17,6 +17,13 @@
 | 17–18. Security verification and integration-test plan | [Security target](security.md) and [review and tests](review.md) |
 | 19–20. ADRs and phase acceptance | [Architectural decisions](decisions.md) and [acceptance evidence](acceptance.md) |
 
+## S3.1 shared migration foundation
+
+- [Release manifest, generated registry and dependency graph](migration-registry.md)
+- [Attestation, package gates, sequencing and recovery](migration-foundation.md)
+- [Nishanth and Dhanusri handoffs and S3.2 readiness](persistence-handoffs.md)
+- [Local verification and edge-case evidence](migration-acceptance.md)
+
 ## Finalization and foundation audit
 
 - [Master business rules and synchronization matrix](business-rules.md)
