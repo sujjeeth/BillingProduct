@@ -1,6 +1,7 @@
 package com.schoolbilling.tenant.infrastructure;
 
 import com.schoolbilling.tenant.SchoolAccess;
+import com.schoolbilling.tenant.Permission;
 import java.util.UUID;
 import java.util.function.Function;
 import org.slf4j.Logger;
@@ -23,8 +24,40 @@ class DatabaseSchoolAccess implements SchoolAccess {
         this.jdbc = jdbc;
     }
 
-    private record ResolvedAccount(UUID userId, AccountStatus status, Membership membership) implements Accountant {
+    private final class ResolvedAccount implements Accountant, AutoCloseable {
+        private final UUID user;
+        private final AccountStatus status;
+        private final Membership membership;
+        private final Thread thread = Thread.currentThread();
+        private boolean closed;
+
+        private ResolvedAccount(UUID user, AccountStatus status, Membership membership) {
+            this.user = user;
+            this.status = status;
+            this.membership = membership;
+        }
+
+        @Override public UUID userId() { return user; }
+        @Override public AccountStatus status() { return status; }
+        @Override public Membership membership() { return membership; }
+        @Override public Role role() { return Role.valueOf(membership.role()); }
+        @Override public void close() { closed = true; }
         @Override public String toString() { return "ResolvedAccount[redacted]"; }
+
+        @Override public Decision decide(Permission permission) {
+            if (Thread.currentThread() != thread || closed || !TransactionSynchronizationManager.isActualTransactionActive()
+                    || permission == null || status != AccountStatus.ACTIVE || role() != Role.ACCOUNTANT) {
+                return Decision.DENIED;
+            }
+            if (permission.boundary() != Permission.Boundary.LIVE_LOOKUP) return Decision.UNAVAILABLE;
+            // The RLS predicate rechecks the current subject, membership and school on each statement.
+            var granted = jdbc.sql("""
+                    SELECT EXISTS (SELECT FROM finance.membership_permissions
+                        WHERE school_id=? AND membership_id=? AND permission=?)
+                    """).param(membership.schoolId()).param(membership.membershipId()).param(permission.name())
+                    .query(Boolean.class).single();
+            return Boolean.TRUE.equals(granted) ? Decision.GRANTED : Decision.DENIED;
+        }
     }
 
     public <T> T readAsAccountant(UUID subject, UUID selection, Function<Accountant,T> operation) {
@@ -64,7 +97,9 @@ class DatabaseSchoolAccess implements SchoolAccess {
             log.info("School membership verified");
             jdbc.sql("SELECT set_config('app.school_id', ?, true)").param(actor.membership().schoolId().toString())
                     .query(String.class).single();
-            return operation.apply(actor);
+            try (actor) {
+                return operation.apply(actor);
+            }
         });
     }
 }

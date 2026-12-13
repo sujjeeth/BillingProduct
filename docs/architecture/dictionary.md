@@ -1,6 +1,6 @@
 # Table-level data dictionary
 
-Target physical design for PostgreSQL 17. The nine V1 tables and [four V4 identity tables](shared-identity.md) are implemented. Proposed restrictions on their state transitions, commands and indexes take effect in later migrations. The checked-in migrations and release contract are authoritative for current grants and constraints.
+Target physical design for PostgreSQL 17. The nine V1 tables, [four V4 identity tables](shared-identity.md) and [V5 membership permissions](shared-authorization.md) are implemented. Proposed restrictions on their state transitions, commands and indexes take effect in later migrations. The checked-in migrations and release contract are authoritative for current grants and constraints.
 
 ## Reading a table entry
 
@@ -42,7 +42,7 @@ Accountant assignment (V1). Module **tenant**. Access **I**, retention **C**.
 
 ### membership_events
 
-Assignment history (V4). Permission change codes are deferred. Module **tenant**. Access **O**, retention **A**.
+Assignment history (V4). V5 records PERMISSION_GRANTED and PERMISSION_REVOKED. Module **tenant**. Access **O**, retention **A**.
 
 - **Columns** `membership_id→school_memberships, by_operator_id→platform_operators, change_code text, before_digest bytea?, after_digest bytea`.
 - **Keys, indexes and rules** I(membership_id,created_at); bounded change-code list.
@@ -58,7 +58,7 @@ Trusted onboarding authority (V4, global). Module **tenant**. Access **O**, rete
 
 ### membership_permissions
 
-Operation grants within fixed accountant role. Module **tenant**. Access **O**, retention **C**.
+Operation grants within fixed accountant role (V5). Module **tenant**. Access **O**, retention **C**.
 
 - **Columns** `membership_id→school_memberships, permission text, granted_by→platform_operators, revoked_at timestamptz?`.
 - **Keys, indexes and rules** U(membership_id,permission) WHERE revoked_at IS NULL; permission from versioned server allowlist excluding decision authority.

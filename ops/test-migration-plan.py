@@ -44,5 +44,13 @@ class MigrationPlanTests(unittest.TestCase):
                 plan.check_graph(plan.dictionary())
 
 
+    def test_planned_authorization_cannot_masquerade_as_released(self):
+        with patch.dict(plan.GROUPS, {
+                "V5": "invitations",
+                "identity": plan.GROUPS["identity"].replace("invitations", "membership_permissions")}):
+            with self.assertRaisesRegex(ValueError, "attested business tables"):
+                plan.check_graph(plan.dictionary())
+
+
 if __name__ == "__main__":
     unittest.main()

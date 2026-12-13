@@ -323,6 +323,19 @@ class FoundationIT {
         }
     }
 
+    @Test void permissionDriftTakesReadinessDownUntilRestored() throws Exception {
+        for (var change : List.of(
+                List.of("GRANT INSERT ON finance.membership_permissions TO finance_runtime",
+                        "REVOKE INSERT ON finance.membership_permissions FROM finance_runtime"),
+                List.of("ALTER TABLE finance.membership_permissions NO FORCE ROW LEVEL SECURITY",
+                        "ALTER TABLE finance.membership_permissions FORCE ROW LEVEL SECURITY"))) {
+            LOCAL.admin(change.getFirst());
+            try { probe("/readiness",503,"DOWN"); }
+            finally { LOCAL.admin(change.getLast()); }
+            probe("/readiness",200,"UP");
+        }
+    }
+
     @Test void detectsMigrationDrift() throws Exception {
         LOCAL.admin("UPDATE finance_history.flyway_schema_history SET checksum=checksum+1 WHERE version='1'");
         try {
@@ -601,7 +614,7 @@ class FoundationIT {
         }
     }
     @Test void migratesEmptyDatabaseAndValidatesSecondStartup() {
-        assertEquals(4,LOCAL.initialMigrations);
+        assertEquals(5,LOCAL.initialMigrations);
         LOCAL.flyway.validate();
         assertEquals(0,LOCAL.flyway.migrate().migrationsExecuted);
         try (var second = new SpringApplicationBuilder(SchoolBillingApplication.class).profiles("test").run("--server.port=0",
