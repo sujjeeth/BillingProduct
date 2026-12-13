@@ -1,3 +1,4 @@
 /mvnw text eol=lf
 /mvnw.cmd text eol=crlf
 /src/main/resources/db/migration/V4__shared_identity.sql text eol=lf
+/src/main/resources/db/migration/V5__membership_permissions.sql text eol=lf

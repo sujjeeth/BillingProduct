@@ -14,9 +14,9 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 
 /** Release metadata is reviewed with the application. Never derive expected state from the live DB. */
 final class MigrationContract {
-    static final int RELEASE = 4;
-    private static final String REGISTRY_SHA = "cc930108f5c93d7d3d75b53d7439d3fa4ad96c8f7d9d140dfaa1a706fb17034b";
-    private static final String CATALOG_SHA = "399ec872b575ebc787f59efc7439e9365ee0f8e440973ca1f6314014ce89bb5b";
+    static final int RELEASE = 5;
+    private static final String REGISTRY_SHA = "9a01de0e5ea737a3abe209371f2b75297fa5f3887e68ccd28c64d08a403c448a";
+    private static final String CATALOG_SHA = "6ecba8cce8abcff67ad08655956a9c0ee48bb1e3cea8baffcc2a514573ebee54";
 
     private MigrationContract() {}
 

@@ -10,6 +10,16 @@ required = {
     "shared.persistence.MigrationContractTest": {
         "rejectsHistoricalEditsAndMissingFiles", "rejectsDuplicateOrOutOfOrderVersions",
         "rejectsMalformedRegistryAndVersionMismatch"},
+    "AuthorizationIT": set("""
+        exactCatalogAndFixedRoleDenyUnknownAndUnreleasedOperations
+        compatibilityAndGrantNeverConferApprovalOrPosting
+        accountAliasesAndUnverifiedOperatorsCannotSelfAssign
+        roleAndPermissionCannotCrossSchoolsOrMembers
+        revocationRechecksLiveDataAndRetainsEvidence
+        suspensionsBlockReuseUntilOldGrantsAreRetired
+        restrictedSqlAndPooledSessionsDenyUnscopedAccess
+        concurrentAssignmentsAndPermissionChangesHaveSingleWinners
+    """.split()),
     "IdentityIT": set("""
         samePersonAcrossAccountsCannotEstablishIndependence
         ambiguousUnverifiedAndRetiredContactsCannotEstablishIndependence
@@ -20,6 +30,7 @@ required = {
         concurrentCreationAllowsOneAccountPerSubject concurrentLinkingAllowsOnlyOneReviewedMapping
     """.split()),
     "MigrationIT": set("""
+        upgradesPopulatedV4WithoutImplicitPermissionsAfterRollback rejectsPermissionPolicyLifecycleAndGrantDrift
         rejectsIdentityPolicyPrivilegeAndTriggerDrift
         populatedV3RollsBackFailedIdentityUpgradeAndRetainsAttribution
         rejectsMissingUnexpectedAndMisidentifiedHistory rejectsTableColumnAndIndexDrift
@@ -31,6 +42,7 @@ required = {
         acceptsBothSignedPrecisionLimitsAndRejectsOneExtraPaise""".split()),
     "ArchitectureTest": {"modulesHaveNoCycles", "externalDependenciesUsePublicModuleInterfaces", "recognizesEveryApplicationModule"},
     "FoundationIT": set("""
+        permissionDriftTakesReadinessDownUntilRestored
         identifiesOnlyByVerifiedSubjectAndKeepsAttributionInternal
         multipleSchoolsRequireIndependentActiveAssignments readinessRejectsIdentityControlDrift
         acceptsSignedTokenAndDatabaseRole rejectsMalformedAndMissingTokens rejectsExpiredAndMissingExpiry
