@@ -10,7 +10,18 @@ required = {
     "shared.persistence.MigrationContractTest": {
         "rejectsHistoricalEditsAndMissingFiles", "rejectsDuplicateOrOutOfOrderVersions",
         "rejectsMalformedRegistryAndVersionMismatch"},
+    "IdentityIT": set("""
+        samePersonAcrossAccountsCannotEstablishIndependence
+        ambiguousUnverifiedAndRetiredContactsCannotEstablishIndependence
+        principalReplacementRetainsHistoryAndNeverGrantsDecisionAuthority
+        immutableLinksRequireTrustedReviewerAndValidProof
+        schoolQualifiedEventsPreserveHistoricalActorAfterDeparture
+        runtimeCannotReadOrAdministerProtectedIdentities unresolvedAssuranceAndAccidentalGrantsFailClosed
+        concurrentCreationAllowsOneAccountPerSubject concurrentLinkingAllowsOnlyOneReviewedMapping
+    """.split()),
     "MigrationIT": set("""
+        rejectsIdentityPolicyPrivilegeAndTriggerDrift
+        populatedV3RollsBackFailedIdentityUpgradeAndRetainsAttribution
         rejectsMissingUnexpectedAndMisidentifiedHistory rejectsTableColumnAndIndexDrift
         rejectsMissingUnvalidatedOrSingleColumnTenantKeys rejectsPolicyDefinitionAndForceDrift
         rejectsPrivilegesOwnershipAndRoutineDrift upgradesPopulatedV2AfterInterruptionAndSerializesMigrators
@@ -20,6 +31,8 @@ required = {
         acceptsBothSignedPrecisionLimitsAndRejectsOneExtraPaise""".split()),
     "ArchitectureTest": {"modulesHaveNoCycles", "externalDependenciesUsePublicModuleInterfaces", "recognizesEveryApplicationModule"},
     "FoundationIT": set("""
+        identifiesOnlyByVerifiedSubjectAndKeepsAttributionInternal
+        multipleSchoolsRequireIndependentActiveAssignments readinessRejectsIdentityControlDrift
         acceptsSignedTokenAndDatabaseRole rejectsMalformedAndMissingTokens rejectsExpiredAndMissingExpiry
         rejectsPrematureToken rejectsWrongIssuer rejectsWrongAudience rejectsInvalidSubject
         rejectsUntrustedSignatureAndAlgorithm requiresAccountantMfa deniesUnknownSchoolAndOtherSchoolApi

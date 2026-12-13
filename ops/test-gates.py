@@ -17,9 +17,11 @@ with tempfile.TemporaryDirectory() as directory:
     target = root / "target/failsafe-reports/TEST-com.schoolbilling.FoundationIT.xml"
     migrations = target.with_name("TEST-com.schoolbilling.MigrationIT.xml")
     migration_report = migrations.read_bytes()
+    identities = target.with_name("TEST-com.schoolbilling.IdentityIT.xml")
+    identity_report = identities.read_bytes()
     original = target.read_bytes()
     for case in ("complete", "missing", "omitted", "skipped", "inconsistent", "failure", "error",
-                 "missing migration suite", "missing inventory"):
+                 "missing migration suite", "missing identity suite", "missing inventory"):
         tree = ET.fromstring(original)
         if case == "omitted":
             tree.remove(tree.find("testcase"))
@@ -37,6 +39,10 @@ with tempfile.TemporaryDirectory() as directory:
             migrations.unlink()
         else:
             migrations.write_bytes(migration_report)
+        if case == "missing identity suite":
+            identities.unlink()
+        else:
+            identities.write_bytes(identity_report)
         result = subprocess.run([sys.executable, "-B", checker], cwd=root, capture_output=True)
         if (result.returncode == 0) != (case == "complete"):
             raise SystemExit(f"Unexpected evidence gate result for {case}")

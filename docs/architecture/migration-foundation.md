@@ -1,27 +1,31 @@
-# Shared migration foundation · S3.1
+# Shared migration foundation · S3.2
 
 The [release manifest](../../src/main/resources/db/migration-registry.tsv) identifies executable versions. The [dependency registry](migration-registry.md) records the DDL order, table owners, all named child-to-parent edges, tenant scope, access families and links to the per-table constraint and index specifications. Combine each row with the gates below and the [role matrix](security.md). Sujjeeth owns SQL integration, version allocation and approval. [Developer contracts](persistence-handoffs.md) define the next work.
 
-## Release 3
+## Release 4
+
+[Shared identity](shared-identity.md) adds four protected tables, 16 indexes, 30 columns, 30 constraints, four restrictive policies, six triggers and one invoker function. All 209 prior catalog entries remain. The protected function definition, configuration, grants and owner are included in the current 316-entry contract.
+
+### Release 3 history projection
 
 V1 creates nine business tables. V2 creates a restricted view of successful and unsuccessful versioned history with three fields, filtering out unversioned rows. A substitution of a script with the same version and checksum, an extra repeatable row or a different installation order could escape that projection. [V3](../../src/main/resources/db/migration/V3__migration_identity.sql) replaces only the view, retaining its first three columns, adding rank, script, type and description and removing the filter. It keeps the owner and SELECT grant. The runtime cannot read the underlying history schema. No domain tables, application DML or new roles are needed.
 
 [MigrationContract](../../src/main/java/com/schoolbilling/shared/persistence/MigrationContract.java) verifies packaged files before constructing the startup and readiness check. The application pins the release length and SHA-256 of the manifest and SQL after CRLF normalization. Each canonical version has an exact script name, Flyway signed line CRC32, LF-normalized SHA-256 and matching SQL identity. The CRC interoperates with Flyway. SHA-256 also detects line-boundary changes. The release and build provenance are the trust anchor. Changing pins requires independent review.
 
-[verify_runtime.sql](../../src/main/resources/db/verify_runtime.sql) compares both directions using `EXCEPT ALL` so duplicates, nulls, failed rows, gaps and extra objects fail. One Boolean covers history and 209 expected catalog entries on PostgreSQL 17.
+[verify_runtime.sql](../../src/main/resources/db/verify_runtime.sql) compares both directions using `EXCEPT ALL` so duplicates, nulls, failed rows, gaps and extra objects fail. One Boolean covers history and 316 expected catalog entries on PostgreSQL 17.
 
 | Expected records | Required evidence |
 |---|---|
-| 2 schemas, 42 relations | finance and finance_history, nine business tables, one private history table, the view and 31 indexes. Exact owners, persistence, ACLs and RLS flags |
-| 75 columns, 48 constraints | Order, types, collation, defaults, nullability, identity, generation, column ACLs, validated definitions and deferral. Includes ten current FKs and both composite tenant FKs |
-| 31 index definitions | Columns, predicates, access method, uniqueness, primary/exclusion status, valid, ready and live flags |
-| 9 policies, 1 view, 1 default ACL | Exact commands, roles, permissiveness, USING and WITH CHECK expressions, view definition and restricted owner defaults |
+| 2 schemas, 62 relations | finance and finance_history, 13 business tables, one private history table, the view and 47 indexes. Exact owners, persistence, ACLs and RLS flags |
+| 105 columns, 78 constraints | Order, types, collation, defaults, nullability, identity, generation, column ACLs, validated definitions and deferral. Includes 18 current FKs and three composite tenant FKs |
+| 47 index definitions | Columns, predicates, access method, uniqueness, primary/exclusion status, valid, ready and live flags |
+| 13 policies, 1 view, 1 default ACL | Exact commands, roles, permissiveness, USING and WITH CHECK expressions, view definition and restricted owner defaults |
 
-No managed routines or user triggers are approved. Internal triggers must remain enabled. The contract also checks role capabilities and memberships, schema creation, history isolation and unwanted rules, types, inheritance and other catalog changes. It rejects access by exposed anonymous or authenticated roles to either schema. A false result or a database exception prevents startup and takes readiness down. Keep traffic gated on readiness. A readiness probe cannot interrupt an already executing transaction. The comparison covers the managed schemas and specified role boundaries. Cluster administrators, unrelated provider objects, server configuration and deployment integrity require separate controls.
+Only the six identity history triggers and finance.guard_identity_history() are approved. Internal triggers must remain enabled. The contract also checks role capabilities and memberships, schema creation, history isolation and unwanted rules, types, inheritance and other catalog changes. It rejects access by exposed anonymous or authenticated roles to either schema. A false result or a database exception prevents startup and takes readiness down. Keep traffic gated on readiness. A readiness probe cannot interrupt an already executing transaction. The comparison covers the managed schemas and specified role boundaries. Cluster administrators, unrelated provider objects, server configuration and deployment integrity require separate controls.
 
 ## Dependency decisions
 
-The dictionary yields 104 relations, nine existing and 95 future. Its 237 explicit references plus 100 implicit school references give 337 designed edges. Four global roots use direct IDs. The global identity mappings must default deny. All other entities carry a school key. The generator compares the explicit edges with the nine detail ER diagrams, checks node coverage across ten diagrams and verifies BR-01 through BR-30. This is structural reconciliation. The business probes exercise a subset of rule behavior.
+The dictionary yields 104 relations, 13 existing and 91 future. Its 237 explicit references plus 100 implicit school references give 337 designed edges. Four global roots use direct IDs. The global identity mappings must default deny. All other entities carry a school key. The generator compares the explicit edges with the nine detail ER diagrams, checks node coverage across ten diagrams and verifies BR-01 through BR-30. This is structural reconciliation. The business probes exercise a subset of rule behavior.
 
 Five nullable self-references can be declared inline. Validate same-school ancestry and prevent loops in `chart_of_accounts.parent_id`, `fee_assignments.supersedes_id`, `day_statements.predecessor_id`, `bank_observation_revisions.predecessor_id` and `report_runs.predecessor_run_id`. Lock the relevant lineage before choosing a predecessor. Immutable replacements must point to earlier revisions.
 
@@ -33,7 +37,8 @@ The following order permits DDL. A module can design contracts in parallel. A ta
 
 | Package | Prerequisite and additional exit test |
 |---|---|
-| identity | V1 users and memberships. Test verified person equality, denied and revoked capabilities, operator separation and invitation expiry |
+| V4 | V1 users and memberships, V3 history. Validate immutable bindings, independent proof prerequisites and protected event attribution |
+| identity | V4 operator and history tables. Test verified person equality, denied and revoked capabilities, operator separation and invitation expiry |
 | masters | Schools, identity and field policy. Test scoped employee/vendor codes, nonposting edits, payment method lifecycle and stale writes |
 | authority | Independent trusted proof and operators. Test one active correspondent, restricted destinations and rotation invalidation |
 | documents | Membership and purpose. Test private object binding, issuance sequence, expiry and immutable finalization |
@@ -74,6 +79,6 @@ FROM actual ORDER BY kind COLLATE "C", object_name COLLATE "C";
 
 ## Upgrade and recovery
 
-A V2 application expects two versions and the new application expects three. Quiesce traffic and workers, take and test a restorable backup, validate the prior release and stop old instances. Run `flyway:migrate flyway:validate` on the direct migration connection, repeat for zero pending work, run the restricted check and start only the matching build. Compare school totals and historical audit before admitting traffic. A mixed rolling deployment needs separately reviewed compatibility work.
+A V3 application expects three versions and the new application expects four. Quiesce traffic and workers, take and test a restorable backup, validate the prior release and stop old instances. Run `flyway:migrate flyway:validate` on the direct migration connection, repeat for zero pending work, run the restricted check and start only the matching build. Compare school totals and historical audit before admitting traffic. A mixed rolling deployment needs separately reviewed compatibility work.
 
-On interruption keep traffic closed. Confirm the lock holder, transaction outcome, history and prior view. Resolve contention before retrying unchanged transactional DDL. Stop on unexpected history, an invalid index, unexplained catalog differences or incomplete data. Investigate with sanitized evidence and use an approved forward fix or restore the matched database and application in isolation. Never delete history, rewrite V1/V2 or automatically repair checksums. Rehearse on [synthetic staging](../stage2/environment.md) before deployment. Provider roles, search path, extension placement, ACL order and PostgreSQL deparser changes can cause safe rejection. Review differences individually.
+On interruption keep traffic closed. Confirm the lock holder, transaction outcome, history and prior view. Resolve contention before retrying unchanged transactional DDL. Stop on unexpected history, an invalid index, unexplained catalog differences or incomplete data. Investigate with sanitized evidence and use an approved forward fix or restore the matched database and application in isolation. Never delete history, rewrite V1 through V3 or automatically repair checksums. Rehearse on [synthetic staging](../stage2/environment.md) before deployment. Provider roles, search path, extension placement, ACL order and PostgreSQL deparser changes can cause safe rejection. Review differences individually.

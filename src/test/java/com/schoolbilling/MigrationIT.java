@@ -72,8 +72,8 @@ class MigrationIT {
                 "UPDATE " + HISTORY + " SET checksum=NULL WHERE version='2'",
                 "UPDATE " + HISTORY + " SET success=false WHERE version='3'",
                 "UPDATE " + HISTORY + " SET installed_rank=9 WHERE version='1'",
-                "UPDATE " + HISTORY + " SET version='4' WHERE version='3'",
-                "INSERT INTO " + HISTORY + " SELECT 4,NULL,'unregistered','SQL','R__unknown.sql',1,"
+                "UPDATE " + HISTORY + " SET version='5' WHERE version='4'",
+                "INSERT INTO " + HISTORY + " SELECT 5,NULL,'unregistered','SQL','R__unknown.sql',1,"
                         + "current_user,now(),0,true");
     }
 
@@ -153,11 +153,67 @@ class MigrationIT {
             assertEquals(1, prior.initialMigrations);
             String original = withHistoricalAudit(admin);
             var runner = prior.migrations().load();
-            assertEquals(2, runner.migrate().migrationsExecuted);
+            assertEquals(3, runner.migrate().migrationsExecuted);
             runner.validate();
             assertTrue(attested(prior));
             assertEquals(original, snapshot(admin));
         }
+    }
+
+    @Test void rejectsIdentityPolicyPrivilegeAndTriggerDrift() throws Exception {
+        rejects("DROP POLICY membership_events_deny_runtime ON finance.membership_events",
+                "ALTER TABLE finance.platform_operators NO FORCE ROW LEVEL SECURITY",
+                "GRANT SELECT(identity_hmac) ON finance.actor_identities TO finance_runtime",
+                "GRANT UPDATE ON finance.management_contacts TO finance_runtime",
+                "ALTER FUNCTION finance.guard_identity_history() SECURITY DEFINER",
+                "GRANT EXECUTE ON FUNCTION finance.guard_identity_history() TO PUBLIC",
+                "ALTER TABLE finance.actor_identities DISABLE TRIGGER actor_identities_history",
+                "DROP INDEX finance.management_contacts_current_correspondent_uk",
+                "ALTER TABLE finance.membership_events DROP CONSTRAINT membership_events_school_membership_fk",
+                "UPDATE " + HISTORY + " SET checksum=0 WHERE version='4'");
+    }
+
+    @Test void populatedV3RollsBackFailedIdentityUpgradeAndRetainsAttribution() throws Exception {
+        try (var prior = new LocalFoundation("3"); var admin = prior.bootstrap();
+             var command = admin.createStatement()) {
+            assertEquals(3, prior.initialMigrations);
+            String original = withHistoricalAudit(admin);
+            assertFalse(attested(prior));
+            assertStartupRejected(prior);
+            // Force failure after the four CREATE TABLE statements, using the real unedited V4.
+            command.execute("CREATE FUNCTION finance.guard_identity_history() RETURNS trigger "
+                    + "LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'");
+            var runner = prior.migrations().load();
+            assertSqlState("42723", assertThrows(FlywayException.class, runner::migrate));
+            for (String table : List.of("actor_identities","platform_operators","membership_events","management_contacts")) {
+                assertNull(scalar(admin,"SELECT to_regclass('finance." + table + "')"));
+            }
+            assertEquals("3",scalar(admin,"SELECT count(*) FROM " + HISTORY));
+            assertEquals(original,snapshot(admin));
+            command.execute("DROP FUNCTION finance.guard_identity_history()");
+            assertEquals(1, runner.migrate().migrationsExecuted);
+            runner.validate();
+            assertEquals(0, runner.migrate().migrationsExecuted);
+            assertEquals("0",scalar(admin,"SELECT count(*) FROM finance.actor_identities"));
+            assertEquals("0",scalar(admin,"SELECT count(*) FROM finance.management_contacts"));
+            assertEquals(original,snapshot(admin));
+            assertTrue(attested(prior));
+            command.execute("DROP POLICY actor_identities_deny_runtime ON finance.actor_identities");
+            assertStartupRejected(prior);
+        }
+    }
+
+    private static void assertStartupRejected(LocalFoundation prior) {
+        var startup = assertThrows(IllegalStateException.class, () -> {
+            try (var application = new SpringApplicationBuilder(SchoolBillingApplication.class)
+                    .profiles("test").run("--server.port=0", "--DB_URL=" + prior.db.getJdbcUrl(),
+                            "--DB_PASSWORD=" + prior.runtimePassword, "--AUTH_ISSUER=" + prior.issuer,
+                            "--AUTH_JWKS_URI=" + prior.issuer + "/keys", "--AUTH_AUDIENCE=authenticated",
+                            "--CORS_ORIGIN=http://localhost:5173")) {
+                fail("Mismatched schema must not start with the V4 contract");
+            }
+        });
+        assertEquals("Database foundation verification failed", startup.getMessage());
     }
 
     @Test void upgradesPopulatedV2AfterInterruptionAndSerializesMigrators() throws Exception {
@@ -165,16 +221,7 @@ class MigrationIT {
              var command = admin.createStatement()) {
             assertEquals(2, prior.initialMigrations);
             String original = withHistoricalAudit(admin);
-            var startup = assertThrows(IllegalStateException.class, () -> {
-                try (var application = new SpringApplicationBuilder(SchoolBillingApplication.class)
-                        .profiles("test").run("--server.port=0", "--DB_URL=" + prior.db.getJdbcUrl(),
-                                "--DB_PASSWORD=" + prior.runtimePassword, "--AUTH_ISSUER=" + prior.issuer,
-                                "--AUTH_JWKS_URI=" + prior.issuer + "/keys", "--AUTH_AUDIENCE=authenticated",
-                                "--CORS_ORIGIN=http://localhost:5173")) {
-                    fail("V2 must not start with the V3 contract");
-                }
-            });
-            assertEquals("Database foundation verification failed", startup.getMessage());
+            assertStartupRejected(prior);
 
             admin.setAutoCommit(false);
             try {
@@ -199,23 +246,23 @@ class MigrationIT {
                 };
                 var left = workers.submit(migrate);
                 var right = workers.submit(migrate);
-                assertEquals(1, left.get(40, TimeUnit.SECONDS) + right.get(40, TimeUnit.SECONDS));
+                assertEquals(2, left.get(40, TimeUnit.SECONDS) + right.get(40, TimeUnit.SECONDS));
             }
             prior.migrations().load().validate();
             assertTrue(attested(prior));
             assertEquals(original, snapshot(admin));
-            assertEquals("3", scalar(admin, "SELECT count(*) FROM " + HISTORY));
+            assertEquals("4", scalar(admin, "SELECT count(*) FROM " + HISTORY));
         }
     }
 
     @Test void rollsBackFailedTransactionalDdl() throws Exception {
-        Files.writeString(temp.resolve("V4__synthetic_failure.sql"),
+        Files.writeString(temp.resolve("V5__synthetic_failure.sql"),
                 "CREATE TABLE finance.rollback_probe(id uuid); SELECT 1/0;");
         var invalid = local.migrations().locations("classpath:db/migration", "filesystem:" + temp).load();
         assertSqlState("22012", assertThrows(FlywayException.class, invalid::migrate));
         try (var admin = local.bootstrap()) {
             assertNull(scalar(admin, "SELECT to_regclass('finance.rollback_probe')"));
-            assertEquals("3", scalar(admin, "SELECT count(*) FROM " + HISTORY));
+            assertEquals("4", scalar(admin, "SELECT count(*) FROM " + HISTORY));
         }
         local.flyway.validate();
         assertTrue(attested(local));

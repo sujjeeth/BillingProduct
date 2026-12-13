@@ -1,6 +1,6 @@
 # Phase 1.3 · School finance database architecture
 
-**S2.1 target for review.** The application currently owns nine V1 business tables. This package specifies a target of 104 tables with 237 named FK references, including those nine, across the existing Java 21 modular monolith. It is a dependency-ordered design for the five-school pilot and subsequent twenty-school workload tests. Each implementing migration has a separate verification gate.
+**S3.2 identity foundation.** The local release includes nine V1 and four V4 business tables. This package specifies a target of 104 tables with 237 named FK references, including those 13, across the existing Java 21 modular monolith. It is a dependency-ordered design for the five-school pilot and subsequent twenty-school workload tests. Each implementing migration has a separate verification gate.
 
 | Requested deliverable | Document |
 |---|---|
@@ -16,6 +16,12 @@
 | 16. Backup and disaster recovery | [Recovery procedure](recovery.md) |
 | 17–18. Security verification and integration-test plan | [Security target](security.md) and [review and tests](review.md) |
 | 19–20. ADRs and phase acceptance | [Architectural decisions](decisions.md) and [acceptance evidence](acceptance.md) |
+
+## S3.2 shared identity
+
+- [Implemented schema, trusted identity boundaries and S3.3 decisions](shared-identity.md)
+- [Identity edge cases and local acceptance](identity-acceptance.md)
+- [Current developer handoffs](persistence-handoffs.md)
 
 ## S3.1 shared migration foundation
 

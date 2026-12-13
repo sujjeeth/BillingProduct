@@ -1,6 +1,6 @@
 # Table-level data dictionary
 
-Target physical design for PostgreSQL 17. The nine V1 tables are explicitly labelled. Proposed restrictions on their state transitions, commands and indexes take effect in later migrations. The checked-in V1 SQL is authoritative for current grants and constraints.
+Target physical design for PostgreSQL 17. The nine V1 tables and [four V4 identity tables](shared-identity.md) are implemented. Proposed restrictions on their state transitions, commands and indexes take effect in later migrations. The checked-in migrations and release contract are authoritative for current grants and constraints.
 
 ## Reading a table entry
 
@@ -42,7 +42,7 @@ Accountant assignment (V1). Module **tenant**. Access **I**, retention **C**.
 
 ### membership_events
 
-History of assignments and permission changes. Module **tenant**. Access **O**, retention **A**.
+Assignment history (V4). Permission change codes are deferred. Module **tenant**. Access **O**, retention **A**.
 
 - **Columns** `membership_id→school_memberships, by_operator_id→platform_operators, change_code text, before_digest bytea?, after_digest bytea`.
 - **Keys, indexes and rules** I(membership_id,created_at); bounded change-code list.
@@ -50,7 +50,7 @@ History of assignments and permission changes. Module **tenant**. Access **O**, 
 
 ### platform_operators
 
-Trusted onboarding authority (global). Module **tenant**. Access **O**, retention **A**.
+Trusted onboarding authority (V4, global). Module **tenant**. Access **O**, retention **A**.
 
 - **Columns** `user_id→app_users, capability text, status text`.
 - **Keys, indexes and rules** G-U(user_id,capability); capability ∈ ONBOARD,VERIFY_CONTACT.
@@ -114,7 +114,7 @@ Class sections (V1). Module **settings**. Access **T**, retention **C**.
 
 ### actor_identities
 
-Verified person linkage for separation of duties (global). Module **auth**. Access **O**, retention **P**.
+Verified person linkage for separation of duties (V4, global). Module **auth**. Access **O**, retention **P**.
 
 - **Columns** `user_id→app_users, identity_hmac bytea, assurance text, verified_at timestamptz, reviewed_by→platform_operators`.
 - **Keys, indexes and rules** G-U(user_id); G-I(identity_hmac); keyed stable identity from trusted registration; restrict lookup to equality inside verifier.
@@ -532,7 +532,7 @@ Apply payroll settlement to obligation. Module **salary**. Access **L**, retenti
 
 ### management_contacts
 
-Versioned signatory or report recipient principal. Module **approvalnotification**. Access **Q**, retention **P**.
+Versioned signatory or report recipient principal (V4). Module **approvalnotification**. Access **Q**, retention **P**.
 
 - **Columns** `person_key uuid, kind text, version_no int, identity_hmac bytea, status text, verified_by→platform_operators?, verified_at timestamptz?`.
 - **Keys, indexes and rules** U(person_key,version_no); U(kind) WHERE kind=CORRESPONDENT and status=ACTIVE; trusted identity proof distinct from requesting accountant.

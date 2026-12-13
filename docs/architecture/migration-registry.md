@@ -10,11 +10,12 @@ The [immutable release list](../../src/main/resources/db/migration-registry.tsv)
 |---|---|---|---|
 | V1 | Sujjeeth · foundation | Provision roles, schemas and btree_gist first. Nine relations below, nine forced policies, ten FKs. | Implemented. Fresh install, tenant and runtime tests. |
 | V2 | Sujjeeth · shared | V1 and private Flyway history. Restricted applied_migrations view and default function ACL. No table, index or new row policy. | Implemented. Two-version upgrade fixture. |
-| V3 | Sujjeeth · shared | V2. Replace the owner view to expose ordered identity without filtering. Preserve SELECT only. No new table, index or row policy. | Local candidate. Validate exact history, interrupted upgrade, concurrent retry and preservation. |
+| V3 | Sujjeeth · shared | V2. Replace the owner view to expose ordered identity without filtering. Preserve SELECT only. No new table, index or row policy. | Implemented. Validate exact history, interrupted upgrade, concurrent retry and preservation. |
+| V4 | Sujjeeth · tenant, auth, approvalnotification | V3. Four protected relations, immutable attribution triggers on both account and membership, restricted lifecycle guards. No runtime grants. | Local candidate. Verify populated V3 rollback and upgrade, actor separation, concurrent linking and revocation. [Identity controls](shared-identity.md) |
 
 ## Ordered DDL and directed references
 
-104 business relations, nine implemented and 95 planned. Each row points to its parents. A trailing ? marks a nullable target. The 237 named references include self links and staged additions. Each of the 100 school rows also inherits school_id → schools, bringing the design to 337. Global targets use a direct ID. Every other parent needs the matching school_id. V1 audit membership becomes nullable only after actor-audit.
+104 business relations, 13 implemented and 91 planned. Each row points to its parents. A trailing ? marks a nullable target. The 237 named references include self links and staged additions. Each of the 100 school rows also inherits school_id → schools, bringing the design to 337. Global targets use a direct ID. Every other parent needs the matching school_id. V1 audit membership becomes nullable only after actor-audit.
 
 Inside each package create rows in listed order. The linked dictionary entry is normative for that table’s required keys, indexes, checks and lifecycle. Add missing child FK indexes. Apply the [policy family](security.md#policy-families-assigned-to-every-dictionary-entry) and [verification gate](migration-foundation.md#package-gates) before exposing a command. Future runtime privileges start at zero. No implicit writes or policy grants.
 
@@ -29,16 +30,16 @@ Inside each package create rows in listed order. The linked dictionary entry is 
 | V1 · implemented | [classes](dictionary.md#classes) | settings · Sujjeeth | school · T | — |
 | V1 · implemented | [sections](dictionary.md#sections) | settings · Sujjeeth | school · T | class_id → classes |
 | V1 · implemented | [audit_logs](dictionary.md#audit_logs) | audit · Sujjeeth | school · A | membership_id → school_memberships |
-| identity · planned | [platform_operators](dictionary.md#platform_operators) | tenant · Sujjeeth | global · O | user_id → app_users |
-| identity · planned | [actor_identities](dictionary.md#actor_identities) | auth · Sujjeeth | global · O | user_id → app_users, reviewed_by → platform_operators |
+| V4 · implemented | [platform_operators](dictionary.md#platform_operators) | tenant · Sujjeeth | global · O | user_id → app_users |
+| V4 · implemented | [actor_identities](dictionary.md#actor_identities) | auth · Sujjeeth | global · O | user_id → app_users, reviewed_by → platform_operators |
+| V4 · implemented | [membership_events](dictionary.md#membership_events) | tenant · Sujjeeth | school · O | membership_id → school_memberships, by_operator_id → platform_operators |
+| V4 · implemented | [management_contacts](dictionary.md#management_contacts) | approvalnotification · Sujjeeth | school · Q | verified_by → platform_operators? |
 | identity · planned | [membership_permissions](dictionary.md#membership_permissions) | tenant · Sujjeeth | school · O | membership_id → school_memberships, granted_by → platform_operators |
-| identity · planned | [membership_events](dictionary.md#membership_events) | tenant · Sujjeeth | school · O | membership_id → school_memberships, by_operator_id → platform_operators |
 | identity · planned | [invitations](dictionary.md#invitations) | auth · Sujjeeth | school · O | issued_by → platform_operators |
 | identity · planned | [retention_holds](dictionary.md#retention_holds) | audit · Sujjeeth | school · O | issued_by → platform_operators |
 | masters · planned | [employees](dictionary.md#employees) | salary · Dhanusri | school · T | — |
 | masters · planned | [vendors](dictionary.md#vendors) | expenditure · Dhanusri | school · T | — |
 | masters · planned | [payment_methods](dictionary.md#payment_methods) | settings · Sujjeeth | school · T | — |
-| authority · planned | [management_contacts](dictionary.md#management_contacts) | approvalnotification · Nishanth | school · Q | verified_by → platform_operators? |
 | authority · planned | [contact_destinations](dictionary.md#contact_destinations) | approvalnotification · Nishanth | school · Q | contact_id → management_contacts |
 | authority · planned | [communication_policies](dictionary.md#communication_policies) | approvalnotification · Nishanth | school · Q | destination_id → contact_destinations |
 | documents · planned | [documents](dictionary.md#documents) | document · Sujjeeth | school · D | uploader_id → school_memberships? |

@@ -38,8 +38,8 @@ class MigrationContractTest {
     @Test void rejectsDuplicateOrOutOfOrderVersions() {
         String[] rows = registry.split("\n");
         for (String invalid : new String[] {
-                String.join("\n", rows[0], rows[1], rows[1], rows[3]),
-                String.join("\n", rows[0], rows[2], rows[1], rows[3])}) {
+                String.join("\n", rows[0], rows[1], rows[1], rows[3], rows[4]),
+                String.join("\n", rows[0], rows[2], rows[1], rows[3], rows[4])}) {
             assertThrows(IllegalStateException.class, () -> MigrationContract.validate(invalid, sql, scripts));
         }
     }
@@ -49,7 +49,7 @@ class MigrationContractTest {
                 registry.replace("1733970145", "unreviewed"), sql, scripts));
         assertThrows(IllegalStateException.class, () -> MigrationContract.validate(
                 registry, sql.replace("V3__migration_identity.sql", "V4__other.sql"), scripts));
-        scripts.put("V4__unauthorized.sql", "SELECT 1;");
+        scripts.put("V5__unauthorized.sql", "SELECT 1;");
         assertThrows(IllegalStateException.class, () -> MigrationContract.validate(registry, sql, scripts));
     }
 }
