@@ -318,6 +318,25 @@ class AuthorizationIT {
         }
     }
 
+    @Test void rolledBackPermissionAndLifecycleEventDisappearTogether() throws Exception {
+        try (var c=LOCAL.bootstrap()) {
+            c.setAutoCommit(false);
+            bind(c,SCHOOL_A,ISSUER);
+            assertEquals(1,update(c,GRANT,SCHOOL_A,member,"SETTINGS_READ",ISSUER));
+            try (var query=c.prepareStatement("SELECT count(*) FROM finance.membership_events WHERE membership_id=?")) {
+                query.setObject(1,member);
+                try (var rows=query.executeQuery()) {
+                    assertTrue(rows.next());
+                    assertEquals(1,rows.getInt(1));
+                }
+            }
+            c.rollback();
+        }
+        assertEquals("0",one("SELECT count(*) FROM finance.membership_events WHERE membership_id=?",member));
+        assertEquals("0",one("SELECT count(*) FROM finance.membership_permissions WHERE membership_id=?",member));
+        assertEquals(DENIED,decision(SETTINGS_READ));
+    }
+
     @Test void concurrentAssignmentsAndPermissionChangesHaveSingleWinners() throws Exception {
         assertEquals(List.of(-1,1),race(() -> {
             LOCAL.admin(ASSIGN,UUID.randomUUID(),SCHOOL_B,user,"ACCOUNTANT");

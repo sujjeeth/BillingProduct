@@ -10,7 +10,18 @@ required = {
     "shared.persistence.MigrationContractTest": {
         "rejectsHistoricalEditsAndMissingFiles", "rejectsDuplicateOrOutOfOrderVersions",
         "rejectsMalformedRegistryAndVersionMismatch"},
+    "DatabaseSecurityIT": set("""
+        missingMalformedOrInconsistentScopeCannotReadBusinessRows
+        runtimeCannotChangeOwnershipAdministerRolesOrModifyObjects
+        migratorAssumesOnlyNonLoginOwnerAndForcedPoliciesStillApply
+        duplicateCatalogNamesStayWithinEachVerifiedSchool
+        auditCorrelationIsPrivateToItsActiveMembershipAndRollsBack
+        nextStatementRechecksAccountSchoolAndMembershipAfterSuspension
+        simultaneousSchoolsUseSeparatePhysicalConnections
+        suspendedOrAsyncCallbacksLackAuthorityAndSavepointsKeepOuterSchool
+    """.split()),
     "AuthorizationIT": set("""
+        rolledBackPermissionAndLifecycleEventDisappearTogether
         exactCatalogAndFixedRoleDenyUnknownAndUnreleasedOperations
         compatibilityAndGrantNeverConferApprovalOrPosting
         accountAliasesAndUnverifiedOperatorsCannotSelfAssign
@@ -30,6 +41,7 @@ required = {
         concurrentCreationAllowsOneAccountPerSubject concurrentLinkingAllowsOnlyOneReviewedMapping
     """.split()),
     "MigrationIT": set("""
+        rejectsRoleGraphAmbientDefaultsAndRestrictivePolicyDrift populatedV5RetainsGrantAndAuditThroughFailedPolicyUpgrade
         upgradesPopulatedV4WithoutImplicitPermissionsAfterRollback rejectsPermissionPolicyLifecycleAndGrantDrift
         rejectsIdentityPolicyPrivilegeAndTriggerDrift
         populatedV3RollsBackFailedIdentityUpgradeAndRetainsAttribution
@@ -40,8 +52,9 @@ required = {
     """.split()),
     "MoneyTest": set("""preservesExactPaise rejectsFractionalPaise enforcesDatabasePrecision
         acceptsBothSignedPrecisionLimitsAndRejectsOneExtraPaise""".split()),
-    "ArchitectureTest": {"modulesHaveNoCycles", "externalDependenciesUsePublicModuleInterfaces", "recognizesEveryApplicationModule"},
+    "ArchitectureTest": {"webAdaptersCannotManageTransactionsOrPersistence", "modulesHaveNoCycles", "externalDependenciesUsePublicModuleInterfaces", "recognizesEveryApplicationModule"},
     "FoundationIT": set("""
+        typedRequestInputsRejectSqlPunctuationWithoutEchoingValues rejectsAmbientPoolContextUntilRestored
         permissionDriftTakesReadinessDownUntilRestored
         identifiesOnlyByVerifiedSubjectAndKeepsAttributionInternal
         multipleSchoolsRequireIndependentActiveAssignments readinessRejectsIdentityControlDrift

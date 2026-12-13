@@ -1,4 +1,4 @@
--- S3.3 attestation release 5, PostgreSQL 17. One boolean for startup, readiness and psql.
+-- S3.4 attestation release 6, PostgreSQL 17. One boolean for startup, readiness and psql.
 -- No runtime-side learning. Compare both directions against a reviewed catalog.
 WITH approved_history(installed_rank, version, script, type, description, checksum, success) AS (
     VALUES
@@ -6,7 +6,8 @@ WITH approved_history(installed_rank, version, script, type, description, checks
         (2, '2', 'V2__foundation_attestation.sql', 'SQL', 'foundation attestation', 1733970145, true),
         (3, '3', 'V3__migration_identity.sql', 'SQL', 'migration identity', -1600407665, true),
         (4, '4', 'V4__shared_identity.sql', 'SQL', 'shared identity', 2053485291, true),
-        (5, '5', 'V5__membership_permissions.sql', 'SQL', 'membership permissions', -1246074205, true)
+        (5, '5', 'V5__membership_permissions.sql', 'SQL', 'membership permissions', -1246074205, true),
+        (6, '6', 'V6__live_school_authority.sql', 'SQL', 'live school authority', -1942384117, true)
 ), history AS (
     SELECT installed_rank, version, script, type, description, checksum, success
     FROM finance.applied_migrations
@@ -96,13 +97,13 @@ WITH approved_history(installed_rank, version, script, type, description, checks
 ["column", "finance.applied_migrations.type", [6, "character varying(20)", false, "", "", "\"default\"", null, null]],
 ["column", "finance.applied_migrations.version", [1, "character varying(50)", false, "", "", "\"default\"", null, null]],
 ["column", "finance.audit_logs.action", [4, "character varying(80)", true, "", "", "\"default\"", null, "{finance_runtime=a/finance_owner}"]],
-["column", "finance.audit_logs.correlation_id", [6, "uuid", true, "", "", "-", null, "{finance_runtime=a/finance_owner}"]],
+["column", "finance.audit_logs.correlation_id", [6, "uuid", true, "", "", "-", null, "{finance_runtime=ar/finance_owner}"]],
 ["column", "finance.audit_logs.created_at", [8, "timestamp with time zone", true, "", "", "-", "now()", null]],
 ["column", "finance.audit_logs.entity_id", [5, "uuid", true, "", "", "-", null, "{finance_runtime=a/finance_owner}"]],
 ["column", "finance.audit_logs.id", [1, "uuid", true, "", "", "-", "gen_random_uuid()", null]],
-["column", "finance.audit_logs.membership_id", [3, "uuid", true, "", "", "-", null, "{finance_runtime=a/finance_owner}"]],
+["column", "finance.audit_logs.membership_id", [3, "uuid", true, "", "", "-", null, "{finance_runtime=ar/finance_owner}"]],
 ["column", "finance.audit_logs.occurred_at", [7, "timestamp with time zone", true, "", "", "-", "now()", null]],
-["column", "finance.audit_logs.school_id", [2, "uuid", true, "", "", "-", null, "{finance_runtime=a/finance_owner}"]],
+["column", "finance.audit_logs.school_id", [2, "uuid", true, "", "", "-", null, "{finance_runtime=ar/finance_owner}"]],
 ["column", "finance.classes.active", [5, "boolean", true, "", "", "-", "true", null]],
 ["column", "finance.classes.created_at", [6, "timestamp with time zone", true, "", "", "-", "now()", null]],
 ["column", "finance.classes.display_order", [4, "integer", true, "", "", "-", "0", null]],
@@ -320,19 +321,25 @@ WITH approved_history(installed_rank, version, script, type, description, checks
 ["index", "finance.sections_school_id_id_key", [true, true, true, true, false, false, "CREATE UNIQUE INDEX sections_school_id_id_key ON finance.sections USING btree (school_id, id)"]],
 ["index", "finance_history.flyway_schema_history_pk", [true, true, true, true, true, false, "CREATE UNIQUE INDEX flyway_schema_history_pk ON finance_history.flyway_schema_history USING btree (installed_rank)"]],
 ["index", "finance_history.flyway_schema_history_s_idx", [true, true, true, false, false, false, "CREATE INDEX flyway_schema_history_s_idx ON finance_history.flyway_schema_history USING btree (success)"]],
+["policy", "finance.academic_years.active_accountant", ["*", false, "{finance_runtime}", "(school_id IN ( SELECT m.school_id\n   FROM finance.school_memberships m\n  WHERE (m.role = 'ACCOUNTANT'::text)))", null]],
 ["policy", "finance.academic_years.current_school", ["*", true, "{finance_runtime}", "(school_id = (NULLIF(current_setting('app.school_id'::text, true), ''::text))::uuid)", "(school_id = (NULLIF(current_setting('app.school_id'::text, true), ''::text))::uuid)"]],
 ["policy", "finance.actor_identities.actor_identities_deny_runtime", ["*", false, "{finance_runtime}", "false", "false"]],
 ["policy", "finance.app_users.verified_subject", ["r", true, "{finance_runtime}", "((auth_subject = (NULLIF(current_setting('app.subject'::text, true), ''::text))::uuid) AND (status = 'ACTIVE'::text))", null]],
+["policy", "finance.audit_logs.active_accountant", ["*", false, "{finance_runtime}", "((school_id, membership_id) IN ( SELECT m.school_id,\n    m.id\n   FROM finance.school_memberships m\n  WHERE (m.role = 'ACCOUNTANT'::text)))", null]],
 ["policy", "finance.audit_logs.current_school", ["*", true, "{finance_runtime}", "(school_id = (NULLIF(current_setting('app.school_id'::text, true), ''::text))::uuid)", "(school_id = (NULLIF(current_setting('app.school_id'::text, true), ''::text))::uuid)"]],
+["policy", "finance.classes.active_accountant", ["*", false, "{finance_runtime}", "(school_id IN ( SELECT m.school_id\n   FROM finance.school_memberships m\n  WHERE (m.role = 'ACCOUNTANT'::text)))", null]],
 ["policy", "finance.classes.current_school", ["*", true, "{finance_runtime}", "(school_id = (NULLIF(current_setting('app.school_id'::text, true), ''::text))::uuid)", "(school_id = (NULLIF(current_setting('app.school_id'::text, true), ''::text))::uuid)"]],
+["policy", "finance.financial_years.active_accountant", ["*", false, "{finance_runtime}", "(school_id IN ( SELECT m.school_id\n   FROM finance.school_memberships m\n  WHERE (m.role = 'ACCOUNTANT'::text)))", null]],
 ["policy", "finance.financial_years.current_school", ["*", true, "{finance_runtime}", "(school_id = (NULLIF(current_setting('app.school_id'::text, true), ''::text))::uuid)", "(school_id = (NULLIF(current_setting('app.school_id'::text, true), ''::text))::uuid)"]],
 ["policy", "finance.management_contacts.management_contacts_deny_runtime", ["*", false, "{finance_runtime}", "false", "false"]],
 ["policy", "finance.membership_events.membership_events_deny_runtime", ["*", false, "{finance_runtime}", "false", "false"]],
 ["policy", "finance.membership_permissions.current_membership_permission", ["r", true, "{finance_runtime}", "((revoked_at IS NULL) AND (school_id = (NULLIF(current_setting('app.school_id'::text, true), ''::text))::uuid) AND (EXISTS ( SELECT\n   FROM ((finance.school_memberships m\n     JOIN finance.app_users u ON ((u.id = m.user_id)))\n     JOIN finance.schools s ON ((s.id = m.school_id)))\n  WHERE ((m.school_id = membership_permissions.school_id) AND (m.id = membership_permissions.membership_id) AND (m.status = 'ACTIVE'::text) AND (m.role = 'ACCOUNTANT'::text) AND (u.status = 'ACTIVE'::text) AND (s.status = 'ACTIVE'::text) AND (u.auth_subject = (NULLIF(current_setting('app.subject'::text, true), ''::text))::uuid) AND (s.id = (NULLIF(current_setting('app.request_school'::text, true), ''::text))::uuid)))))", null]],
 ["policy", "finance.platform_operators.platform_operators_deny_runtime", ["*", false, "{finance_runtime}", "false", "false"]],
 ["policy", "finance.school_memberships.candidate_membership", ["r", true, "{finance_runtime}", "((status = 'ACTIVE'::text) AND (school_id IN ( SELECT schools.id\n   FROM finance.schools)) AND (user_id IN ( SELECT app_users.id\n   FROM finance.app_users)))", null]],
+["policy", "finance.school_settings.active_accountant", ["*", false, "{finance_runtime}", "(school_id IN ( SELECT m.school_id\n   FROM finance.school_memberships m\n  WHERE (m.role = 'ACCOUNTANT'::text)))", null]],
 ["policy", "finance.school_settings.current_school", ["*", true, "{finance_runtime}", "(school_id = (NULLIF(current_setting('app.school_id'::text, true), ''::text))::uuid)", "(school_id = (NULLIF(current_setting('app.school_id'::text, true), ''::text))::uuid)"]],
 ["policy", "finance.schools.selected_school", ["r", true, "{finance_runtime}", "((id = (NULLIF(current_setting('app.request_school'::text, true), ''::text))::uuid) AND (status = 'ACTIVE'::text))", null]],
+["policy", "finance.sections.active_accountant", ["*", false, "{finance_runtime}", "(school_id IN ( SELECT m.school_id\n   FROM finance.school_memberships m\n  WHERE (m.role = 'ACCOUNTANT'::text)))", null]],
 ["policy", "finance.sections.current_school", ["*", true, "{finance_runtime}", "(school_id = (NULLIF(current_setting('app.school_id'::text, true), ''::text))::uuid)", "(school_id = (NULLIF(current_setting('app.school_id'::text, true), ''::text))::uuid)"]],
 ["relation", "finance.academic_years", ["r", "finance_owner", "p", true, true, false, null, "{finance_owner=arwdDxtm/finance_owner,finance_runtime=r/finance_owner}"]],
 ["relation", "finance.academic_years_pkey", ["i", "finance_owner", "p", false, false, false, null, null]],
@@ -348,7 +355,7 @@ WITH approved_history(installed_rank, version, script, type, description, checks
 ["relation", "finance.app_users_auth_subject_key", ["i", "finance_owner", "p", false, false, false, null, null]],
 ["relation", "finance.app_users_pkey", ["i", "finance_owner", "p", false, false, false, null, null]],
 ["relation", "finance.applied_migrations", ["v", "finance_owner", "p", false, false, false, null, "{finance_owner=arwdDxtm/finance_owner,finance_runtime=r/finance_owner}"]],
-["relation", "finance.audit_logs", ["r", "finance_owner", "p", true, true, false, null, "{finance_owner=arwdDxtm/finance_owner,finance_runtime=r/finance_owner}"]],
+["relation", "finance.audit_logs", ["r", "finance_owner", "p", true, true, false, null, null]],
 ["relation", "finance.audit_logs_pkey", ["i", "finance_owner", "p", false, false, false, null, null]],
 ["relation", "finance.audit_logs_school_id_id_key", ["i", "finance_owner", "p", false, false, false, null, null]],
 ["relation", "finance.audit_membership_idx", ["i", "finance_owner", "p", false, false, false, null, null]],
@@ -445,12 +452,28 @@ SELECT current_user = 'finance_runtime' AND session_user = current_user
        (rolcanlogin OR rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication))
    AND EXISTS (SELECT FROM pg_roles WHERE rolname='finance_migrator' AND rolcanlogin AND NOT
        (rolinherit OR rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication))
-   AND pg_has_role('finance_migrator','finance_owner','SET')
-   AND NOT EXISTS (SELECT FROM pg_auth_members WHERE member IN (current_user::regrole,'finance_owner'::regrole)
-       OR (member='finance_migrator'::regrole AND (roleid<>'finance_owner'::regrole OR admin_option OR inherit_option)))
+   -- Exactly one edge in either direction for these three managed roles.
+   AND (SELECT count(*)=1 AND bool_and(member='finance_migrator'::regrole AND roleid='finance_owner'::regrole
+                                      AND set_option AND NOT inherit_option AND NOT admin_option)
+        FROM pg_catalog.pg_auth_members
+        WHERE member IN (current_user::regrole,'finance_owner'::regrole,'finance_migrator'::regrole)
+           OR roleid IN (current_user::regrole,'finance_owner'::regrole,'finance_migrator'::regrole))
+   -- No ambient authority on the checking connection or in applicable login defaults.
+   AND nullif(current_setting('app.subject',true),'') IS NULL
+   AND nullif(current_setting('app.request_school',true),'') IS NULL
+   AND nullif(current_setting('app.school_id',true),'') IS NULL
+   AND nullif(current_setting('app.operator_id',true),'') IS NULL
+   AND NOT EXISTS (SELECT FROM pg_catalog.pg_db_role_setting s, unnest(s.setconfig) AS setting
+                   WHERE s.setdatabase IN (0,(SELECT oid FROM pg_database WHERE datname=current_database()))
+                     AND s.setrole IN (0,current_user::regrole,'finance_owner'::regrole,'finance_migrator'::regrole)
+                     AND split_part(setting,'=',1) IN ('app.subject','app.request_school','app.school_id','app.operator_id'))
    AND EXISTS (SELECT FROM pg_roles WHERE rolname=current_user AND rolcanlogin AND NOT
        (rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole OR rolreplication OR rolinherit))
-   AND NOT has_database_privilege(current_database(),'CREATE,TEMPORARY')
+   AND NOT EXISTS (SELECT FROM pg_roles WHERE rolname IN ('finance_runtime','finance_owner','finance_migrator')
+                   AND has_database_privilege(oid,current_database(),'CREATE,TEMPORARY'))
+   AND NOT EXISTS (SELECT FROM pg_namespace
+                   WHERE has_schema_privilege('finance_migrator',oid,'CREATE')
+                      OR (nspname NOT IN ('finance','finance_history') AND has_schema_privilege('finance_owner',oid,'CREATE')))
    AND NOT EXISTS (SELECT FROM pg_namespace WHERE has_schema_privilege(oid,'CREATE'))
    AND has_schema_privilege('finance','USAGE')
    AND NOT has_schema_privilege('finance_history','USAGE')

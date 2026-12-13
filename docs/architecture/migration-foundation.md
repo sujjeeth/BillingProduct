@@ -1,8 +1,12 @@
-# Shared migration foundation · S3.3
+# Shared migration foundation · S3.4
 
 The [release manifest](../../src/main/resources/db/migration-registry.tsv) identifies executable versions. The [dependency registry](migration-registry.md) records the DDL order, table owners, all named child-to-parent edges, tenant scope, access families and links to the per-table constraint and index specifications. Combine each row with the gates below and the [role matrix](security.md). Sujjeeth owns SQL integration, version allocation and approval. [Developer contracts](persistence-handoffs.md) define the next work.
 
-## Release 5
+## Release 6
+
+[V6](../../src/main/resources/db/migration/V6__live_school_authority.sql) adds six restrictive policies to V1 tables and narrows the runtime audit projection. It preserves all previous policies, tables and data. Of 350 prior entries, 346 are unchanged and four audit ACL entries change. The [security contract](database-security.md) specifies the effective rights, deployment checks and tenant boundary. [Security evidence](database-security-acceptance.md) maps the release checks.
+
+### Release 5 authorization
 
 [Membership permissions](shared-authorization.md) adds one table, five indexes, seven columns, seven constraints, one scoped SELECT policy, five triggers and three invoker functions. The existing membership event check gains two permission event codes. The reviewed catalog retains 315 entries exactly, replaces one and adds 34.
 
@@ -16,14 +20,14 @@ V1 creates nine business tables. V2 creates a restricted view of successful and 
 
 [MigrationContract](../../src/main/java/com/schoolbilling/shared/persistence/MigrationContract.java) verifies packaged files before constructing the startup and readiness check. The application pins the release length and SHA-256 of the manifest and SQL after CRLF normalization. Each canonical version has an exact script name, Flyway signed line CRC32, LF-normalized SHA-256 and matching SQL identity. The CRC interoperates with Flyway. SHA-256 also detects line-boundary changes. The release and build provenance are the trust anchor. Changing pins requires independent review.
 
-[verify_runtime.sql](../../src/main/resources/db/verify_runtime.sql) compares both directions using `EXCEPT ALL` so duplicates, nulls, failed rows, gaps and extra objects fail. One Boolean covers history and 350 expected catalog entries on PostgreSQL 17.
+[verify_runtime.sql](../../src/main/resources/db/verify_runtime.sql) compares both directions using `EXCEPT ALL` so duplicates, nulls, failed rows, gaps and extra objects fail. One Boolean covers history and 356 expected catalog entries on PostgreSQL 17.
 
 | Expected records | Required evidence |
 |---|---|
 | 2 schemas, 68 relations | finance and finance_history, 14 business tables, one private history table, the view and 52 indexes. Exact owners, persistence, ACLs and RLS flags |
 | 112 columns, 85 constraints | Order, types, collation, defaults, nullability, identity, generation, column ACLs, validated definitions and deferral. Includes 21 current FKs and four composite tenant FKs |
 | 52 index definitions | Columns, predicates, access method, uniqueness, primary/exclusion status, valid, ready and live flags |
-| 14 policies, 1 view, 1 default ACL | Exact commands, roles, permissiveness, USING and WITH CHECK expressions, view definition and restricted owner defaults |
+| 20 policies, 1 view, 1 default ACL | Exact commands, roles, permissiveness, USING and WITH CHECK expressions, view definition and restricted owner defaults |
 
 The contract approves exactly 11 triggers and four invoker functions for identity and permission history, event recording and reactivation. Internal triggers must remain enabled. The contract also checks role capabilities and memberships, schema creation, history isolation and unwanted rules, types, inheritance and other catalog changes. It rejects access by exposed anonymous or authenticated roles to either schema. A false result or a database exception prevents startup and takes readiness down. Keep traffic gated on readiness. A readiness probe cannot interrupt an already executing transaction. The comparison covers the managed schemas and specified role boundaries. Cluster administrators, unrelated provider objects, server configuration and deployment integrity require separate controls.
 
@@ -43,6 +47,7 @@ The following order permits DDL. A module can design contracts in parallel. A ta
 |---|---|
 | V4 | V1 users and memberships, V3 history. Validate immutable bindings, independent proof prerequisites and protected event attribution |
 | V5 | V4 identity links and operator credentials. Test explicit grant, self-grant denial, revocation, tenant scoping and no implicit access on upgrade |
+| V6 | V5. Check rejection of partial context, live suspension, private audit attribution, policy rollback and retry with populated data |
 | identity | V4 operator and history tables. Test verified person equality, denied and revoked capabilities, operator separation and invitation expiry |
 | masters | Schools, identity and field policy. Test scoped employee/vendor codes, nonposting edits, payment method lifecycle and stale writes |
 | authority | Independent trusted proof and operators. Test one active correspondent, restricted destinations and rotation invalidation |
@@ -84,6 +89,6 @@ FROM actual ORDER BY kind COLLATE "C", object_name COLLATE "C";
 
 ## Upgrade and recovery
 
-A V4 application expects four versions and the new application expects five. Quiesce traffic and workers, take and test a restorable backup, validate the prior release and stop old instances. Run `flyway:migrate flyway:validate` on the direct migration connection, repeat for zero pending work, run the restricted check and start only the matching build. Compare school totals and historical audit before admitting traffic. A mixed rolling deployment needs separately reviewed compatibility work.
+A V5 application expects five versions and the V6 application expects six. Quiesce traffic and workers, take and test a restorable backup, validate the prior release and stop old instances. Run `flyway:migrate flyway:validate` on the direct migration connection, repeat for zero pending work, run the restricted check and start only the matching build. Compare school totals and historical audit before admitting traffic. A mixed rolling deployment needs separately reviewed compatibility work.
 
-On interruption keep traffic closed. Confirm the lock holder, transaction outcome, history and prior view. Resolve contention before retrying unchanged transactional DDL. Stop on unexpected history, an invalid index, unexplained catalog differences or incomplete data. Investigate with sanitized evidence and use an approved forward fix or restore the matched database and application in isolation. Never delete history, rewrite V1 through V4 or automatically repair checksums. Rehearse on [synthetic staging](../stage2/environment.md) before deployment. Provider roles, search path, extension placement, ACL order and PostgreSQL deparser changes can cause safe rejection. Review differences individually.
+On interruption keep traffic closed. Confirm the lock holder, transaction outcome, history and prior view. Resolve contention before retrying unchanged transactional DDL. Stop on unexpected history, an invalid index, unexplained catalog differences or incomplete data. Investigate with sanitized evidence and use an approved forward fix or restore the matched database and application in isolation. Never delete history, rewrite released scripts or automatically repair checksums. Rehearse on [synthetic staging](../stage2/environment.md) before deployment. Provider roles, search path, extension placement, ACL order and PostgreSQL deparser changes can cause safe rejection. Review differences individually.

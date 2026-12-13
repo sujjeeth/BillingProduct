@@ -23,6 +23,20 @@ class ArchitectureTest {
             assertTrue(module.equals("shared") || MODULES.contains(module), type::getName);
         }
     }
+    @Test void webAdaptersCannotManageTransactionsOrPersistence() {
+        for (var type : classes) {
+            if (!type.getPackageName().contains(".api.") && !type.getPackageName().endsWith(".api")
+                    && !type.isAnnotatedWith(org.springframework.web.bind.annotation.RestController.class)) continue;
+            for (var dependency : type.getDirectDependenciesFromSelf()) {
+                String target = dependency.getTargetClass().getName();
+                for (String prefix : Set.of("java.sql.", "javax.sql.", "jakarta.persistence.", "org.hibernate.",
+                        "org.springframework.jdbc.", "org.springframework.transaction.", "org.springframework.data.")) {
+                    assertFalse(target.startsWith(prefix), dependency::getDescription);
+                }
+            }
+        }
+    }
+
     @Test void externalDependenciesUsePublicModuleInterfaces() {
         for (var origin : classes) {
             for (var dependency : origin.getDirectDependenciesFromSelf()) {

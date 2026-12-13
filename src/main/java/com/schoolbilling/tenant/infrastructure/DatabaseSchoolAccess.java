@@ -10,6 +10,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -29,6 +31,8 @@ class DatabaseSchoolAccess implements SchoolAccess {
         private final AccountStatus status;
         private final Membership membership;
         private final Thread thread = Thread.currentThread();
+        // Suspended along with the owning transaction, including during REQUIRES_NEW.
+        private final TransactionSynchronization scope = new TransactionSynchronization() {};
         private boolean closed;
 
         private ResolvedAccount(UUID user, AccountStatus status, Membership membership) {
@@ -46,6 +50,8 @@ class DatabaseSchoolAccess implements SchoolAccess {
 
         @Override public Decision decide(Permission permission) {
             if (Thread.currentThread() != thread || closed || !TransactionSynchronizationManager.isActualTransactionActive()
+                    || !TransactionSynchronizationManager.isSynchronizationActive()
+                    || !TransactionSynchronizationManager.getSynchronizations().contains(scope)
                     || permission == null || status != AccountStatus.ACTIVE || role() != Role.ACCOUNTANT) {
                 return Decision.DENIED;
             }
@@ -74,11 +80,18 @@ class DatabaseSchoolAccess implements SchoolAccess {
         }
         TransactionTemplate tx = new TransactionTemplate(manager);
         tx.setReadOnly(readOnly);
+        tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         return tx.execute(status -> {
-            jdbc.sql("""
+            // Never resume an ambient session identity from a previous pool borrower.
+            var bound = jdbc.sql("""
                     SELECT set_config('app.subject', ?, true),
                            set_config('app.request_school', ?, true)
-                    """).param(subject.toString()).param(selection.toString()).query().singleRow();
+                    WHERE nullif(current_setting('app.subject', true),'') IS NULL
+                      AND nullif(current_setting('app.request_school', true),'') IS NULL
+                      AND nullif(current_setting('app.school_id', true),'') IS NULL
+                      AND nullif(current_setting('app.operator_id', true),'') IS NULL
+                    """).param(subject.toString()).param(selection.toString()).query((rs, i) -> true).optional();
+            if (bound.isEmpty()) throw new IllegalStateException("Unexpected database session context");
             var actor = jdbc.sql("""
                     SELECT m.school_id, m.id, m.role, u.id, u.status
                     FROM finance.school_memberships m
@@ -98,6 +111,7 @@ class DatabaseSchoolAccess implements SchoolAccess {
             jdbc.sql("SELECT set_config('app.school_id', ?, true)").param(actor.membership().schoolId().toString())
                     .query(String.class).single();
             try (actor) {
+                TransactionSynchronizationManager.registerSynchronization(actor.scope);
                 return operation.apply(actor);
             }
         });

@@ -1,4 +1,5 @@
 """Offline collision, graph and immutable-release checks for the shared migration registry."""
+import json
 import unittest
 from unittest.mock import patch
 
@@ -43,6 +44,21 @@ class MigrationPlanTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "attested business tables"):
                 plan.check_graph(plan.dictionary())
 
+    def test_scope_rejects_attested_unqualified_keys_and_missing_force(self):
+        sql = (plan.DB / "verify_runtime.sql").read_text(encoding="utf8")
+        catalog = json.loads(sql.split("$contract$")[1])
+        tables = {name.split(".")[1] for kind, name, fields in catalog
+                  if kind == "relation" and name.startswith("finance.") and fields[0] == "r"}
+        entries = plan.dictionary()
+        plan.check_scope(catalog, entries, tables)
+        for name, index, value, message in (
+                ("finance.sections", 4, False, "forced RLS"),
+                ("finance.sections.sections_school_id_class_id_fkey", 4,
+                 "FOREIGN KEY (class_id) REFERENCES finance.classes(id)", "School-qualified")):
+            changed = json.loads(sql.split("$contract$")[1])
+            next(fields for _, key, fields in changed if key == name)[index] = value
+            with self.assertRaisesRegex(ValueError, message):
+                plan.check_scope(changed, entries, tables)
 
     def test_planned_authorization_cannot_masquerade_as_released(self):
         with patch.dict(plan.GROUPS, {

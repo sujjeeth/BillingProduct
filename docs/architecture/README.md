@@ -1,6 +1,6 @@
 # Phase 1.3 · School finance database architecture
 
-**S3.3 authorization foundation.** The local release includes nine V1, four V4 and one V5 business table. This package specifies a target of 104 tables with 237 named FK references, including those 14, across the existing Java 21 modular monolith. It is a dependency-ordered design for the five-school pilot and subsequent twenty-school workload tests. Each implementing migration has a separate verification gate.
+**S3.4 database security.** V6 changes policies and audit access. The local release includes nine V1, four V4 and one V5 business table. This package specifies a target of 104 tables with 237 named FK references, including those 14, across the existing Java 21 modular monolith. It is a dependency-ordered design for the five-school pilot and subsequent twenty-school workload tests. Each implementing migration has a separate verification gate.
 
 | Requested deliverable | Document |
 |---|---|
@@ -16,6 +16,11 @@
 | 16. Backup and disaster recovery | [Recovery procedure](recovery.md) |
 | 17–18. Security verification and integration-test plan | [Security target](security.md) and [review and tests](review.md) |
 | 19–20. ADRs and phase acceptance | [Architectural decisions](decisions.md) and [acceptance evidence](acceptance.md) |
+
+## S3.4 shared database security
+
+- [Authoritative development contract, table and privilege matrices, staging checklist](database-security.md)
+- [Control inventory, change register and 55 scenarios](database-security-acceptance.md)
 
 ## S3.3 shared authorization
 
