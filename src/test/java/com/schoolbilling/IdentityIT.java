@@ -33,7 +33,7 @@ class IdentityIT {
 
     @BeforeAll static void start() throws Exception {
         local = new LocalFoundation();
-        assertEquals(5,local.initialMigrations);
+        assertEquals(6,local.initialMigrations);
         for (int i=0;i<2;i++) {
             local.admin(CREATE_USER,id(501+i),id(511+i));
             local.admin("INSERT INTO finance.platform_operators(id,user_id,capability,status) VALUES (?,?,?,'ACTIVE')",

@@ -124,6 +124,31 @@ def dictionary():
     return entries
 
 
+def check_scope(catalog, entries, implemented):
+    """Compare the attested FK definitions to the released portion of the dictionary."""
+    expected = Counter()
+    for table in implemented:
+        if table not in GLOBAL:
+            expected[table, "FOREIGN KEY (school_id) REFERENCES finance.schools(id)"] += 1
+        for field, parent, _ in entries[table][2]:
+            if (table, field) in LATE:
+                continue
+            prefix = "" if parent in GLOBAL else "school_id, "
+            expected[table, f"FOREIGN KEY ({prefix}{field}) REFERENCES finance.{parent}({prefix}id)"] += 1
+    actual = Counter()
+    for kind, name, definition in catalog:
+        if not name.startswith("finance."):
+            continue
+        table = name.split(".")[1]
+        if kind == "constraint" and definition[0] == "f":
+            require(definition[1], "Unvalidated FK " + name)
+            actual[table, definition[4]] += 1
+        if kind == "relation" and table in implemented:
+            require(definition[1] == "finance_owner" and definition[3] and definition[4],
+                    "Missing owner or forced RLS on " + name)
+    require(actual == expected, "School-qualified FKs disagree with the released dictionary")
+
+
 def check_graph(entries):
     order = [name for names in GROUPS.values() for name in names.split()]
     require(Counter(order) == Counter(entries.keys()) and len(order) == 104, "Plan and dictionary disagree")
@@ -151,6 +176,7 @@ def check_graph(entries):
                             "Invalid link barrier " + field)
                     applied.add((child, field))
     require(applied == LATE.keys(), "Unapplied link barrier")
+    check_scope(catalog, entries, implemented)
     diagrams = (ARCH / "relationships.md").read_text(encoding="utf8")
     blocks = re.findall(r"```mermaid\n(.*?)\n```", diagrams, re.S)
     represented = Counter((c, k, p) for b in blocks[1:]
@@ -175,7 +201,8 @@ def render(entries):
         "| V2 | Sujjeeth · shared | V1 and private Flyway history. Restricted applied_migrations view and default function ACL. No table, index or new row policy. | Implemented. Two-version upgrade fixture. |",
         "| V3 | Sujjeeth · shared | V2. Replace the owner view to expose ordered identity without filtering. Preserve SELECT only. No new table, index or row policy. | Implemented. Validate exact history, interrupted upgrade, concurrent retry and preservation. |",
         "| V4 | Sujjeeth · tenant, auth, approvalnotification | V3. Four protected relations, immutable attribution triggers on both account and membership, restricted lifecycle guards. No runtime grants. | Implemented. Verify populated V3 rollback and upgrade, actor separation, concurrent linking and revocation. [Identity controls](shared-identity.md) |",
-        "| V5 | Sujjeeth · tenant | V4. membership_permissions with composite school and membership FK, operator FK, live uniqueness and history indexes. Extend membership_events codes and guard reactivation. Forced current-grant SELECT only on three columns. | Local candidate. [Permission catalog and checks](shared-authorization.md). Test populated V4 upgrade, independent operator, revocation, races, drift and isolation. |",
+        "| V5 | Sujjeeth · tenant | V4. membership_permissions with composite school and membership FK, operator FK, live uniqueness and history indexes. Extend membership_events codes and guard reactivation. Forced current-grant SELECT only on three columns. | Implemented. [Permission catalog and checks](shared-authorization.md). Test populated V4 upgrade, independent operator, revocation, races, drift and isolation. |",
+        "| V6 | Sujjeeth · tenant and audit | V5. Add six restrictive membership policies and limit runtime audit reads to own correlation metadata. No new tables. | Local candidate. [Database security contract](database-security.md). Verify populated V5 rollback and retry, pool reuse, revocation, grants and attribution. |",
         "", "## Ordered DDL and directed references", "",
         "104 business relations, 14 implemented and 90 planned. Each row points to its parents. A trailing ? marks a nullable target. The 237 named references include self links and staged additions. Each of the 100 school rows also inherits school_id → schools, bringing the design to 337. Global targets use a direct ID. Every other parent needs the matching school_id. V1 audit membership becomes nullable only after actor-audit.", "",
         "Inside each package create rows in listed order. The linked dictionary entry is normative for that table’s required keys, indexes, checks and lifecycle. Add missing child FK indexes. Apply the [policy family](security.md#policy-families-assigned-to-every-dictionary-entry) and [verification gate](migration-foundation.md#package-gates) before exposing a command. Future runtime privileges start at zero. No implicit writes or policy grants.", "",

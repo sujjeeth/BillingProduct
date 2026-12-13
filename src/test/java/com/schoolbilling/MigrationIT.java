@@ -72,8 +72,8 @@ class MigrationIT {
                 "UPDATE " + HISTORY + " SET checksum=NULL WHERE version='2'",
                 "UPDATE " + HISTORY + " SET success=false WHERE version='3'",
                 "UPDATE " + HISTORY + " SET installed_rank=9 WHERE version='1'",
-                "UPDATE " + HISTORY + " SET version='6' WHERE version='5'",
-                "INSERT INTO " + HISTORY + " SELECT 6,NULL,'unregistered','SQL','R__unknown.sql',1,"
+                "UPDATE " + HISTORY + " SET version='7' WHERE version='6'",
+                "INSERT INTO " + HISTORY + " SELECT 7,NULL,'unregistered','SQL','R__unknown.sql',1,"
                         + "current_user,now(),0,true");
     }
 
@@ -153,7 +153,7 @@ class MigrationIT {
             assertEquals(1, prior.initialMigrations);
             String original = withHistoricalAudit(admin);
             var runner = prior.migrations().load();
-            assertEquals(4, runner.migrate().migrationsExecuted);
+            assertEquals(5, runner.migrate().migrationsExecuted);
             runner.validate();
             assertTrue(attested(prior));
             assertEquals(original, snapshot(admin));
@@ -191,7 +191,7 @@ class MigrationIT {
             assertEquals("3",scalar(admin,"SELECT count(*) FROM " + HISTORY));
             assertEquals(original,snapshot(admin));
             command.execute("DROP FUNCTION finance.guard_identity_history()");
-            assertEquals(2, runner.migrate().migrationsExecuted);
+            assertEquals(3, runner.migrate().migrationsExecuted);
             runner.validate();
             assertEquals(0, runner.migrate().migrationsExecuted);
             assertEquals("0",scalar(admin,"SELECT count(*) FROM finance.actor_identities"));
@@ -242,7 +242,7 @@ class MigrationIT {
             assertEquals("4",scalar(admin,"SELECT count(*) FROM "+HISTORY));
             assertEquals(before,identitySnapshot(admin));
             sql.execute("DROP FUNCTION finance.guard_permission_reactivation()");
-            assertEquals(1,runner.migrate().migrationsExecuted);
+            assertEquals(2,runner.migrate().migrationsExecuted);
             runner.validate();
             assertEquals(0,runner.migrate().migrationsExecuted);
             assertEquals(before,identitySnapshot(admin));
@@ -266,6 +266,80 @@ class MigrationIT {
                 "UPDATE " + HISTORY + " SET checksum=NULL WHERE version='5'");
     }
 
+    @Test void rejectsRoleGraphAmbientDefaultsAndRestrictivePolicyDrift() throws Exception {
+        rejects("CREATE ROLE extra_login; GRANT finance_runtime TO extra_login",
+                "CREATE ROLE extra_login; GRANT finance_migrator TO extra_login",
+                "CREATE ROLE extra_login; GRANT finance_owner TO extra_login",
+                "CREATE ROLE inherited_role; GRANT inherited_role TO finance_runtime WITH INHERIT TRUE",
+                "GRANT finance_owner TO finance_migrator WITH ADMIN TRUE",
+                "GRANT TEMPORARY ON DATABASE schoolbilling_local TO finance_migrator",
+                "GRANT CREATE ON SCHEMA public TO finance_owner",
+                "ALTER ROLE finance_runtime SET app.subject='unexpected'",
+                "ALTER DATABASE schoolbilling_local SET app.school_id='unexpected'",
+                "DROP POLICY active_accountant ON finance.school_settings",
+                "ALTER POLICY active_accountant ON finance.audit_logs WITH CHECK (true)",
+                "CREATE POLICY extra ON finance.school_settings FOR SELECT TO finance_runtime USING (true)",
+                "DROP POLICY active_accountant ON finance.classes; "
+                        + "CREATE POLICY active_accountant ON finance.classes TO finance_runtime USING (true)",
+                "GRANT SELECT ON finance.audit_logs TO finance_runtime",
+                "GRANT SELECT(action) ON finance.audit_logs TO PUBLIC",
+                "UPDATE " + HISTORY + " SET checksum=NULL WHERE version='6'");
+    }
+
+    @Test void populatedV5RetainsGrantAndAuditThroughFailedPolicyUpgrade() throws Exception {
+        try (var prior=new LocalFoundation("5"); var admin=prior.bootstrap(); var sql=admin.createStatement()) {
+            assertEquals(5,prior.initialMigrations);
+            withHistoricalAudit(admin);
+            for (int i=0; i<2; i++) {
+                prior.admin("INSERT INTO finance.app_users(id,auth_subject,status) VALUES (?,?,'ACTIVE')",
+                        LocalFoundation.id(501+i),LocalFoundation.id(511+i));
+                prior.admin("INSERT INTO finance.platform_operators(id,user_id,capability,status) VALUES (?,?,'ONBOARD','ACTIVE')",
+                        LocalFoundation.id(601+i),LocalFoundation.id(501+i));
+            }
+            for (int i : List.of(201,501)) {
+                prior.admin("INSERT INTO finance.actor_identities(user_id,identity_hmac,assurance,verified_at,reviewed_by) "
+                        + "VALUES (?,sha256(?),'TRUSTED_REGISTRATION',now(),?)",
+                        LocalFoundation.id(i),new byte[]{(byte)i},LocalFoundation.id(602));
+            }
+            prior.admin("INSERT INTO finance.management_contacts(school_id,person_key,kind,version_no,identity_hmac,status) "
+                    + "VALUES (?,gen_random_uuid(),'PRINCIPAL',1,?,'PENDING')",LocalFoundation.SCHOOL_A,new byte[32]);
+            admin.setAutoCommit(false);
+            sql.execute("SET LOCAL app.school_id='"+LocalFoundation.SCHOOL_A+"'");
+            sql.execute("SET LOCAL app.operator_id='"+LocalFoundation.id(601)+"'");
+            assertEquals(1,sql.executeUpdate("INSERT INTO finance.membership_permissions(school_id,membership_id,permission,granted_by) "
+                    + "SELECT school_id,id,'SETTINGS_READ','"+LocalFoundation.id(601)+"' FROM finance.school_memberships "
+                    + "WHERE school_id='"+LocalFoundation.SCHOOL_A+"'"));
+            admin.commit();
+            admin.setAutoCommit(true);
+            String before=authorizationSnapshot(admin);
+            assertFalse(attested(prior));
+            assertStartupRejected(prior);
+
+            // Last V6 statement collides after five policies and the audit ACL change.
+            sql.execute("CREATE POLICY active_accountant ON finance.audit_logs USING (false)");
+            var runner=prior.migrations().load();
+            assertSqlState("42710",assertThrows(FlywayException.class,runner::migrate));
+            assertEquals("1",scalar(admin,"SELECT count(*) FROM pg_policy WHERE polname='active_accountant'"));
+            assertEquals("t",scalar(admin,"SELECT has_table_privilege('finance_runtime','finance.audit_logs','SELECT')"));
+            assertEquals("5",scalar(admin,"SELECT count(*) FROM "+HISTORY));
+            assertEquals(before,authorizationSnapshot(admin));
+            sql.execute("DROP POLICY active_accountant ON finance.audit_logs");
+            assertEquals(1,runner.migrate().migrationsExecuted);
+            runner.validate();
+            assertEquals(0,runner.migrate().migrationsExecuted);
+            assertEquals(before,authorizationSnapshot(admin));
+            assertTrue(attested(prior));
+            sql.execute("DROP POLICY active_accountant ON finance.audit_logs");
+            assertStartupRejected(prior);
+        }
+    }
+
+    private static String authorizationSnapshot(Connection admin) throws SQLException {
+        String grant=scalar(admin,"SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM finance.membership_permissions t");
+        assertNotNull(grant);
+        return identitySnapshot(admin)+grant;
+    }
+
     private static void assertStartupRejected(LocalFoundation prior) {
         var startup = assertThrows(IllegalStateException.class, () -> {
             try (var application = new SpringApplicationBuilder(SchoolBillingApplication.class)
@@ -273,7 +347,7 @@ class MigrationIT {
                             "--DB_PASSWORD=" + prior.runtimePassword, "--AUTH_ISSUER=" + prior.issuer,
                             "--AUTH_JWKS_URI=" + prior.issuer + "/keys", "--AUTH_AUDIENCE=authenticated",
                             "--CORS_ORIGIN=http://localhost:5173")) {
-                fail("Mismatched schema must not start with the V5 contract");
+                fail("Mismatched schema must not start with the V6 contract");
             }
         });
         assertEquals("Database foundation verification failed", startup.getMessage());
@@ -309,23 +383,23 @@ class MigrationIT {
                 };
                 var left = workers.submit(migrate);
                 var right = workers.submit(migrate);
-                assertEquals(3, left.get(40, TimeUnit.SECONDS) + right.get(40, TimeUnit.SECONDS));
+                assertEquals(4, left.get(40, TimeUnit.SECONDS) + right.get(40, TimeUnit.SECONDS));
             }
             prior.migrations().load().validate();
             assertTrue(attested(prior));
             assertEquals(original, snapshot(admin));
-            assertEquals("5", scalar(admin, "SELECT count(*) FROM " + HISTORY));
+            assertEquals("6", scalar(admin, "SELECT count(*) FROM " + HISTORY));
         }
     }
 
     @Test void rollsBackFailedTransactionalDdl() throws Exception {
-        Files.writeString(temp.resolve("V6__synthetic_failure.sql"),
+        Files.writeString(temp.resolve("V7__synthetic_failure.sql"),
                 "CREATE TABLE finance.rollback_probe(id uuid); SELECT 1/0;");
         var invalid = local.migrations().locations("classpath:db/migration", "filesystem:" + temp).load();
         assertSqlState("22012", assertThrows(FlywayException.class, invalid::migrate));
         try (var admin = local.bootstrap()) {
             assertNull(scalar(admin, "SELECT to_regclass('finance.rollback_probe')"));
-            assertEquals("5", scalar(admin, "SELECT count(*) FROM " + HISTORY));
+            assertEquals("6", scalar(admin, "SELECT count(*) FROM " + HISTORY));
         }
         local.flyway.validate();
         assertTrue(attested(local));

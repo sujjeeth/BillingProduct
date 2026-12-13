@@ -1,5 +1,7 @@
 # Access design and verification target
 
+For the current runtime and all new modules, follow the [database security contract](database-security.md). The future role and policy families below describe the target design. Validate every grant against the current release.
+
 ## Role and privilege matrix
 
 Role names below beyond V1 describe proposed principals. Default ACL is no access. Apply REVOKE for existing objects and ALTER DEFAULT PRIVILEGES FOR each creating role for future objects, including PUBLIC function execution. Finance, history, integration evidence and restricted views stay outside the Supabase exposed schemas. Explicitly deny anon/authenticated direct business writes, sequence use and routine execution. Restrict CREATE on all search-path schemas and TEMP/CREATE at database level after hosted service compatibility checks.

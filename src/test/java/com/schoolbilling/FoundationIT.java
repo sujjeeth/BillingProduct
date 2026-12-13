@@ -501,6 +501,39 @@ class FoundationIT {
         assertFalse(response.body().contains(input));
         assertFalse(response.body().contains("Exception"));
     }
+    @Test void typedRequestInputsRejectSqlPunctuationWithoutEchoingValues() throws Exception {
+        String bearer=token(), invalid="invalid%27marker", root=path(SCHOOL_A);
+        for (String url : List.of("/api/v1/schools/"+invalid+"/settings",root+"/classes/"+invalid+"/sections",
+                root+"/classes?page="+invalid, root+"/academic-years?size="+invalid)) {
+            var result=request(bearer,url,null,null);
+            assertEquals(400,result.statusCode());
+            assertTrue(result.body().contains("BAD_REQUEST"));
+            for (String text : List.of("marker",bearer,"jdbc:","Exception","SELECT ","finance.")) {
+                assertFalse(result.body().contains(text));
+            }
+        }
+        assertEquals(200,request(bearer,root+"/classes",null,null).statusCode());
+    }
+
+    @Test void rejectsAmbientPoolContextUntilRestored() throws Exception {
+        String pid;
+        try (var c=pool.getConnection()) {
+            pid=scalar(c,"SELECT pg_backend_pid()");
+            scalar(c,"SELECT set_config('app.request_school',?,false)",SCHOOL_B.toString());
+        }
+        try {
+            assertThrows(IllegalStateException.class,() -> access.read(SUBJECT_A,SCHOOL_A,m -> m));
+            probe("/readiness",503,"DOWN");
+        } finally {
+            try (var c=pool.getConnection(); var stmt=c.createStatement()) {
+                stmt.execute("RESET app.request_school");
+            }
+        }
+        assertScopeCleared(pid);
+        probe("/readiness",200,"UP");
+        assertEquals(200,me(token(),SCHOOL_A));
+    }
+
     @Test void updatesOnceAndAppendsCorrelatedAudit() throws Exception {
         String url = path(SCHOOL_A)+"/settings";
         var read = request(token(),url,null,null);
@@ -524,7 +557,9 @@ class FoundationIT {
         }
     }
     private void bind(Connection c,UUID school) throws SQLException {
-        scalar(c,"SELECT set_config('app.school_id',?,true)",school.toString());
+        scalar(c,"SELECT set_config('app.subject',?,true),set_config('app.request_school',?,true),"
+                + "set_config('app.school_id',?,true)",(school.equals(SCHOOL_A) ? SUBJECT_A : SUBJECT_B).toString(),
+                school.toString(),school.toString());
     }
     private void denied(String sql,String state) throws SQLException {
         try (var c = pool.getConnection()) {
@@ -557,7 +592,12 @@ class FoundationIT {
     @Test void rejectsCrossSchoolCompositeForeignKey() throws Exception {
         UUID foreign = access.read(SUBJECT_B,SCHOOL_B,SchoolAccess.Membership::membershipId);
         denied("INSERT INTO finance.audit_logs(school_id,membership_id,action,entity_id,correlation_id) VALUES ('"
-                +SCHOOL_A+"','"+foreign+"','TEST',gen_random_uuid(),gen_random_uuid())","23503");
+                +SCHOOL_A+"','"+foreign+"','TEST',gen_random_uuid(),gen_random_uuid())","42501");
+        // V6 rejects the runtime row before FK evaluation. Check the independent FK as well.
+        assertEquals("23503",assertThrows(SQLException.class,() -> LOCAL.admin("""
+                INSERT INTO finance.audit_logs(school_id,membership_id,action,entity_id,correlation_id)
+                VALUES (?,?,'TEST',gen_random_uuid(),gen_random_uuid())
+                """,SCHOOL_A,foreign)).getSQLState());
     }
     @Test void missingContextDeniesReadsWritesAndIdentityEnumeration() throws Exception {
         try (var c = pool.getConnection()) {
@@ -614,7 +654,7 @@ class FoundationIT {
         }
     }
     @Test void migratesEmptyDatabaseAndValidatesSecondStartup() {
-        assertEquals(5,LOCAL.initialMigrations);
+        assertEquals(6,LOCAL.initialMigrations);
         LOCAL.flyway.validate();
         assertEquals(0,LOCAL.flyway.migrate().migrationsExecuted);
         try (var second = new SpringApplicationBuilder(SchoolBillingApplication.class).profiles("test").run("--server.port=0",
