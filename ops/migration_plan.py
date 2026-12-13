@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter
 import hashlib
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -13,12 +14,13 @@ ARCH = ROOT / "docs/architecture"
 PLAN = ARCH / "migration-registry.md"
 GLOBAL = {"schools", "app_users", "actor_identities", "platform_operators"}
 
-# The identifiers after V1 are work packages, never allocated Flyway numbers.
+# Only numbered groups have executable table DDL. The other names are unallocated work packages.
 GROUPS = {
     "V1": "schools app_users school_memberships school_settings academic_years financial_years classes sections audit_logs",
-    "identity": "platform_operators actor_identities membership_permissions membership_events invitations retention_holds",
+    "V4": "platform_operators actor_identities membership_events management_contacts",
+    "identity": "membership_permissions invitations retention_holds",
     "masters": "employees vendors payment_methods",
-    "authority": "management_contacts contact_destinations communication_policies",
+    "authority": "contact_destinations communication_policies",
     "documents": "documents document_sequences document_access_grants",
     "decision": "approval_requests approval_versions approval_tokens approval_sessions approval_challenges approval_decisions contact_changes",
     "books": "chart_of_accounts financial_accounts financial_days posting_counters financial_events journal_entries journal_lines journal_reversals idempotency_requests categories",
@@ -124,6 +126,11 @@ def dictionary():
 def check_graph(entries):
     order = [name for names in GROUPS.values() for name in names.split()]
     require(Counter(order) == Counter(entries.keys()) and len(order) == 104, "Plan and dictionary disagree")
+    catalog = json.loads((DB / "verify_runtime.sql").read_text(encoding="utf8").split("$contract$")[1])
+    physical = {name.removeprefix("finance.") for kind, name, definition in catalog
+                if kind == "relation" and name.startswith("finance.") and definition[0] == "r"}
+    implemented = {name for group, names in GROUPS.items() if group in ("V1", "V4") for name in names.split()}
+    require(physical == implemented, "Implemented groups disagree with attested business tables")
     actual = Counter()
     ready = set()
     applied = set()
@@ -165,9 +172,10 @@ def render(entries):
         "|---|---|---|---|",
         "| V1 | Sujjeeth · foundation | Provision roles, schemas and btree_gist first. Nine relations below, nine forced policies, ten FKs. | Implemented. Fresh install, tenant and runtime tests. |",
         "| V2 | Sujjeeth · shared | V1 and private Flyway history. Restricted applied_migrations view and default function ACL. No table, index or new row policy. | Implemented. Two-version upgrade fixture. |",
-        "| V3 | Sujjeeth · shared | V2. Replace the owner view to expose ordered identity without filtering. Preserve SELECT only. No new table, index or row policy. | Local candidate. Validate exact history, interrupted upgrade, concurrent retry and preservation. |",
+        "| V3 | Sujjeeth · shared | V2. Replace the owner view to expose ordered identity without filtering. Preserve SELECT only. No new table, index or row policy. | Implemented. Validate exact history, interrupted upgrade, concurrent retry and preservation. |",
+        "| V4 | Sujjeeth · tenant, auth, approvalnotification | V3. Four protected relations, immutable attribution triggers on both account and membership, restricted lifecycle guards. No runtime grants. | Local candidate. Verify populated V3 rollback and upgrade, actor separation, concurrent linking and revocation. [Identity controls](shared-identity.md) |",
         "", "## Ordered DDL and directed references", "",
-        "104 business relations, nine implemented and 95 planned. Each row points to its parents. A trailing ? marks a nullable target. The 237 named references include self links and staged additions. Each of the 100 school rows also inherits school_id → schools, bringing the design to 337. Global targets use a direct ID. Every other parent needs the matching school_id. V1 audit membership becomes nullable only after actor-audit.", "",
+        "104 business relations, 13 implemented and 91 planned. Each row points to its parents. A trailing ? marks a nullable target. The 237 named references include self links and staged additions. Each of the 100 school rows also inherits school_id → schools, bringing the design to 337. Global targets use a direct ID. Every other parent needs the matching school_id. V1 audit membership becomes nullable only after actor-audit.", "",
         "Inside each package create rows in listed order. The linked dictionary entry is normative for that table’s required keys, indexes, checks and lifecycle. Add missing child FK indexes. Apply the [policy family](security.md#policy-families-assigned-to-every-dictionary-entry) and [verification gate](migration-foundation.md#package-gates) before exposing a command. Future runtime privileges start at zero. No implicit writes or policy grants.", "",
         "| ID and status | Relation and constraints | Module · lead | Scope · RLS | Column → parent |",
         "|---|---|---|---|---|",
@@ -175,8 +183,8 @@ def render(entries):
     for group, names in GROUPS.items():
         for name in names.split():
             module, family, edges = entries[name]
-            status = "implemented" if group == "V1" else "planned"
-            lead = "Sujjeeth" if group == "V1" else MODULE_LEADS.get(module, "Sujjeeth")
+            status = "implemented" if group in ("V1", "V4") else "planned"
+            lead = "Sujjeeth" if group in ("V1", "V4") else MODULE_LEADS.get(module, "Sujjeeth")
             scope = "global" if name in GLOBAL else "school"
             links = [f"{field} → {parent}{optional}" for field, parent, optional in edges
                      if (name, field) not in LATE]

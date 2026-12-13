@@ -23,15 +23,19 @@ class DatabaseSchoolAccess implements SchoolAccess {
         this.jdbc = jdbc;
     }
 
-    public <T> T read(UUID subject, UUID selection, Function<Membership,T> operation) {
+    private record ResolvedAccount(UUID userId, AccountStatus status, Membership membership) implements Accountant {
+        @Override public String toString() { return "ResolvedAccount[redacted]"; }
+    }
+
+    public <T> T readAsAccountant(UUID subject, UUID selection, Function<Accountant,T> operation) {
         return execute(subject, selection, operation, true);
     }
 
-    public <T> T write(UUID subject, UUID selection, Function<Membership,T> operation) {
+    public <T> T writeAsAccountant(UUID subject, UUID selection, Function<Accountant,T> operation) {
         return execute(subject, selection, operation, false);
     }
 
-    private <T> T execute(UUID subject, UUID selection, Function<Membership,T> operation, boolean readOnly) {
+    private <T> T execute(UUID subject, UUID selection, Function<Accountant,T> operation, boolean readOnly) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("School access requires a fresh transaction");
         }
@@ -42,23 +46,25 @@ class DatabaseSchoolAccess implements SchoolAccess {
                     SELECT set_config('app.subject', ?, true),
                            set_config('app.request_school', ?, true)
                     """).param(subject.toString()).param(selection.toString()).query().singleRow();
-            var member = jdbc.sql("""
-                    SELECT m.school_id, m.id, m.role
+            var actor = jdbc.sql("""
+                    SELECT m.school_id, m.id, m.role, u.id, u.status
                     FROM finance.school_memberships m
                     JOIN finance.schools s ON s.id=m.school_id
                     JOIN finance.app_users u ON u.id=m.user_id
                     WHERE m.school_id=? AND u.auth_subject=? AND m.status='ACTIVE'
                       AND s.status='ACTIVE' AND u.status='ACTIVE' AND m.role='ACCOUNTANT'
                     """).param(selection).param(subject)
-                    .query((rs,i) -> new Membership(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),rs.getString(3)))
+                    .query((rs,i) -> new ResolvedAccount(rs.getObject(4,UUID.class),
+                            AccountStatus.valueOf(rs.getString(5)),
+                            new Membership(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),rs.getString(3))))
                     .optional().orElseThrow(() -> {
                         log.info("School membership denied");
                         return new AccessDeniedException("School access denied");
                     });
             log.info("School membership verified");
-            jdbc.sql("SELECT set_config('app.school_id', ?, true)").param(member.schoolId().toString())
+            jdbc.sql("SELECT set_config('app.school_id', ?, true)").param(actor.membership().schoolId().toString())
                     .query(String.class).single();
-            return operation.apply(member);
+            return operation.apply(actor);
         });
     }
 }

@@ -390,6 +390,70 @@ class FoundationIT {
         assertEquals(403,request(token(),path(SCHOOL_B)+"/settings",null,null).statusCode());
         assertEquals(403,request(token(),path(SCHOOL_B)+"/settings",null,"{\"displayName\":\"Denied\",\"version\":0}").statusCode());
     }
+    @Test void identifiesOnlyByVerifiedSubjectAndKeepsAttributionInternal() throws Exception {
+        Consumer<JWTClaimsSet.Builder> shared = c -> c.claim("name","Same Name")
+                .claim("email","shared@example.invalid").claim("phone","0000000000");
+        String first = LOCAL.token(SUBJECT_A,shared);
+        String other = LOCAL.token(SUBJECT_B,shared);
+        assertEquals(403,me(LOCAL.token(UUID.randomUUID(),shared),SCHOOL_A));
+        assertEquals(403,me(other,SCHOOL_A));
+        assertEquals(200,me(other,SCHOOL_B));
+        var response = request(first,"/api/v1/me",SCHOOL_A,null);
+        assertEquals(200,response.statusCode());
+        var member = json.readTree(response.body());
+        assertEquals(3,member.size());
+        for (String field : List.of("email","phone","name")) {
+            String changed = LOCAL.token(SUBJECT_A,c -> { shared.accept(c); c.claim(field,"changed"); });
+            var fresh = request(changed,"/api/v1/me",SCHOOL_A,null);
+            assertEquals(200,fresh.statusCode());
+            assertEquals(member,json.readTree(fresh.body()));
+        }
+        access.readAsAccountant(SUBJECT_A,SCHOOL_A,actor -> {
+            assertEquals(id(201),actor.userId());
+            assertEquals(SchoolAccess.AccountStatus.ACTIVE,actor.status());
+            assertEquals(SCHOOL_A,actor.membership().schoolId());
+            assertEquals(actor.membership().membershipId().toString(),member.get("membershipId").asText());
+            assertFalse(response.body().contains(actor.userId().toString()));
+            assertFalse(response.body().contains(SUBJECT_A.toString()));
+            return null;
+        });
+    }
+
+    @Test void multipleSchoolsRequireIndependentActiveAssignments() throws Exception {
+        UUID subject=UUID.randomUUID(), user=UUID.randomUUID();
+        LOCAL.admin("INSERT INTO finance.app_users(id,auth_subject,status) VALUES (?,?,'ACTIVE')",user,subject);
+        String bearer=LOCAL.token(subject,c -> {});
+        for (UUID school : List.of(SCHOOL_A,SCHOOL_B)) {
+            assertEquals(403,me(bearer,school));
+            LOCAL.admin("INSERT INTO finance.school_memberships(school_id,user_id,role,status) "
+                    + "VALUES (?,?,'ACCOUNTANT','ACTIVE')",school,user);
+            assertEquals(200,me(bearer,school));
+            assertEquals(user,access.writeAsAccountant(subject,school,SchoolAccess.Accountant::userId));
+        }
+        var first=access.read(subject,SCHOOL_A,SchoolAccess.Membership::membershipId);
+        var second=access.read(subject,SCHOOL_B,SchoolAccess.Membership::membershipId);
+        assertNotEquals(first,second);
+        LOCAL.admin("UPDATE finance.school_memberships SET status='INACTIVE' WHERE id=?",first);
+        assertEquals(403,me(bearer,SCHOOL_A));
+        assertEquals(200,me(bearer,SCHOOL_B));
+        LOCAL.admin("UPDATE finance.app_users SET status='INACTIVE' WHERE id=?",user);
+        assertEquals(403,me(bearer,SCHOOL_B));
+    }
+
+    @Test void readinessRejectsIdentityControlDrift() throws Exception {
+        for (var change : List.of(
+                List.of("ALTER POLICY actor_identities_deny_runtime ON finance.actor_identities USING (true)",
+                        "ALTER POLICY actor_identities_deny_runtime ON finance.actor_identities USING (false)"),
+                List.of("ALTER TABLE finance.management_contacts DISABLE TRIGGER management_contacts_history",
+                        "ALTER TABLE finance.management_contacts ENABLE TRIGGER management_contacts_history"),
+                List.of("GRANT SELECT ON finance.membership_events TO finance_runtime",
+                        "REVOKE SELECT ON finance.membership_events FROM finance_runtime"))) {
+            LOCAL.admin(change.getFirst());
+            try { probe("/readiness",503,"DOWN"); }
+            finally { LOCAL.admin(change.getLast()); }
+            probe("/readiness",200,"UP");
+        }
+    }
     @Test void rechecksMembershipSchoolAndUserStatus() throws Exception {
         String token = token();
         for (String sql : List.of("UPDATE finance.school_memberships SET status=? WHERE school_id=?",
@@ -537,7 +601,7 @@ class FoundationIT {
         }
     }
     @Test void migratesEmptyDatabaseAndValidatesSecondStartup() {
-        assertEquals(3,LOCAL.initialMigrations);
+        assertEquals(4,LOCAL.initialMigrations);
         LOCAL.flyway.validate();
         assertEquals(0,LOCAL.flyway.migrate().migrationsExecuted);
         try (var second = new SpringApplicationBuilder(SchoolBillingApplication.class).profiles("test").run("--server.port=0",

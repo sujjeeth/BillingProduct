@@ -36,6 +36,13 @@ class MigrationPlanTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Unresolved parent"):
                 plan.check_graph(plan.dictionary())
 
+    def test_implemented_identity_group_must_match_attested_tables(self):
+        with patch.dict(plan.GROUPS, {
+                "V4": plan.GROUPS["V4"].replace("management_contacts", "invitations"),
+                "identity": plan.GROUPS["identity"].replace("invitations", "management_contacts")}):
+            with self.assertRaisesRegex(ValueError, "attested business tables"):
+                plan.check_graph(plan.dictionary())
+
 
 if __name__ == "__main__":
     unittest.main()
