@@ -18,6 +18,44 @@ Configure AUTH_ISSUER as the exact project HTTPS issuer ending in /auth/v1 and A
 4. In a short-lived verification job with psql and Python, set SPRING_PROFILES_ACTIVE=staging, STAGING_PROJECT_REF and CONFIRM_SYNTHETIC_STAGING to the same approved reference, STAGING_DB_HOST to the direct host, DB_CA_CERT, STAGING_MIGRATION_PASSWORD and DB_PASSWORD. Run `python ops/staging/verify.py`. The script uses read-only sessions, checks login assumptions, validates effective grants and migration checksums, and reuses one runtime session across commit and rollback. Repeat independently with the approved session host if needed. Treat timeout, unsupported options or any failed check as pending. Retain only pass counts and sanitized failure categories. Remove verification secrets after the job.
 5. Run the app as runtime only. Exercise synthetic invited AAL2 users for both schools, invalid signatures, revoked membership, foreign settings access, audit append, mixed-school foreign keys, portal/API denial, pool reuse and lifecycle probes. Repeat under a controlled outage. Record project alias, artifact hash, mode, time, reviewer and results. Test a backup restore on an authorized isolated target.
 
+## S3.5 synthetic staging execution
+
+These commands are pending. Use an approved empty or restorable synthetic staging project, the reviewed checkout and its verified Maven repository. Require the [recovery checkpoint](../architecture/recovery.md#v6-logical-restore-checkpoint) before cutover. Keep the old application quiesced when changing schema versions. The DBA must compare the exact previous release, establish the approved roles, btree_gist and extension location and withhold browser access to both managed schemas. Stop if the provider cannot satisfy these requirements.
+
+On the **isolated migration runner**, use the direct staging host only. Inject the approved staging reference, independent confirmation, profile, absolute CA path and migration secret into a private PowerShell process. Supply no runtime or production secrets. Verify the CA and hostname, including expected failures under an incorrect CA and wrong hostname, before writing. Run from the repository root with logging of environment values and shell tracing disabled.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+if ($env:SPRING_PROFILES_ACTIVE -cne 'staging' -or $env:STAGING_PROJECT_REF -cnotmatch '^[a-z0-9]+$' -or
+    $env:CONFIRM_SYNTHETIC_STAGING -cne $env:STAGING_PROJECT_REF -or
+    $env:STAGING_DB_HOST -cne "db.$($env:STAGING_PROJECT_REF).supabase.co" -or
+    [string]::IsNullOrWhiteSpace($env:STAGING_MIGRATION_PASSWORD) -or
+    -not [IO.Path]::IsPathFullyQualified($env:DB_CA_CERT) -or
+    -not (Test-Path -LiteralPath $env:DB_CA_CERT -PathType Leaf)) { throw 'Staging inputs rejected' }
+$env:FLYWAY_USER = 'finance_migrator'
+$env:FLYWAY_URL = "jdbc:postgresql://$($env:STAGING_DB_HOST):5432/postgres?sslmode=verify-full&sslrootcert=$([Uri]::EscapeDataString($env:DB_CA_CERT))"
+$env:FLYWAY_PASSWORD = $env:STAGING_MIGRATION_PASSWORD
+try {
+    .\mvnw.cmd -B -ntp -o flyway:info
+    if ($LASTEXITCODE) { throw 'Migration preflight failed' }
+    foreach ($pass in 1,2) {
+        .\mvnw.cmd -B -ntp -o flyway:migrate flyway:validate
+        if ($LASTEXITCODE) { throw 'Stop and reconcile migration history' }
+    }
+} finally {
+    Remove-Item Env:FLYWAY_PASSWORD,Env:STAGING_MIGRATION_PASSWORD -ErrorAction SilentlyContinue
+}
+```
+
+Require the second pass to apply zero changes. Compare all original mappings, memberships, historical rows and grants before traffic. Have the DBA supply the synthetic fixture from step 3. In a **separate short-lived verification job** with both staging login secrets, CA, confirmed project, profile and host from step 4, run the following.
+
+```powershell
+python -B ops/staging/verify.py
+if ($LASTEXITCODE) { throw 'Reject staging acceptance' }
+```
+
+Require one migrator and six runtime assertions. Repeat for session mode only when proposed, including JDBC reuse, transaction cleanup and timeout checks. Deploy the verified image with only the staging runtime variables from the template. Check both health routes for 200 and UP. Run step 5 and repeat the role and catalog checks. Confirm outage gives readiness 503 with liveness 200 and restores cleanly. Record sanitized results with build and backup identifiers. Stop and keep traffic closed on any mismatch. Rotate affected secrets and restore an independently rehearsed matched release or approve a forward correction. Never run automatic repair or a blind schema downgrade.
+
 ## Rotation and shutdown
 
 Rotate one environment and credential at a time. Drain the affected workload, change the login password through the DBA channel, publish a new secret version, restart pools and verify readiness and scoped requests. Revoke old sessions and confirm obsolete credentials fail. Rotate migrator credentials separately between jobs. For JWKS rotation publish the successor first, validate both keys through cache refresh, then retire the previous key after token lifetime and clock skew. Revoke compromised sessions immediately. Rehearse CA overlap before switching certificates. On exposure rotate first, restrict logs and artifacts, and coordinate any history remediation with the owner.

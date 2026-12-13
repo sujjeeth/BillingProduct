@@ -21,6 +21,7 @@ required = {
         suspendedOrAsyncCallbacksLackAuthorityAndSavepointsKeepOuterSchool
     """.split()),
     "AuthorizationIT": set("""
+        oneVerifiedSubjectKeepsGrantsAndAuditSeparateAcrossSchoolSwitches
         rolledBackPermissionAndLifecycleEventDisappearTogether
         exactCatalogAndFixedRoleDenyUnknownAndUnreleasedOperations
         compatibilityAndGrantNeverConferApprovalOrPosting

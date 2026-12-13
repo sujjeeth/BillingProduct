@@ -1,6 +1,8 @@
-# School Billing backend · Stage 2
+# School Billing backend · Shared database foundation
 
-Start with the [acceptance report and security matrix](docs/stage2/acceptance.md), [environment and staging instructions](docs/stage2/environment.md), [CI verification](docs/stage2/ci.md), [API conventions](docs/stage2/api.md) and [coverage gaps](docs/stage2/coverage.md).
+Start with the [S3 integration acceptance](docs/architecture/shared-database-acceptance.md) for the current V6 release, local evidence, hosted gates and S4 handoff.
+
+Earlier foundation material includes the [Stage 2 acceptance report and security matrix](docs/stage2/acceptance.md), [environment and staging instructions](docs/stage2/environment.md), [CI verification](docs/stage2/ci.md), [API conventions](docs/stage2/api.md) and [coverage gaps](docs/stage2/coverage.md).
 
 This foundation serves invited school accountants. It resolves a selected school, reads its academic catalog, and updates its display settings with a version check and an audit entry. The two local schools contain synthetic data. Five schools are confirmed. Capacity for twenty remains a design target.
 
