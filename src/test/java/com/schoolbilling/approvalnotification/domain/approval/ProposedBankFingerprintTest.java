@@ -31,6 +31,12 @@ class ProposedBankFingerprintTest {
         assertEquals(EXPECTED, sha256(bytes));
         assertEquals(860, manifestBytes(manifest).length);
         assertEquals(MANIFEST, sha256(manifestBytes(manifest)));
+        var production = ApprovalVersion.fromCanonical(FingerprintSchema.V2, bytes);
+        var frozen = assertInstanceOf(BankCorrection.class, production.terms()).manifest();
+        assertArrayEquals(bytes, production.canonicalBytes());
+        assertEquals(EXPECTED, production.digest());
+        assertArrayEquals(manifestBytes(manifest), frozen.canonicalBytes());
+        assertEquals(MANIFEST, frozen.digest());
         assertEquals("990.00", child(terms, "sourceRevision").get("amount"));
         assertEquals("995.00", candidate.get("amount"));
         assertEquals("2026-12-12T04:00:00.000000Z", candidate.get("submittedAt"));

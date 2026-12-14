@@ -62,9 +62,10 @@ final class ProposedBankVector {
         var candidate = child(terms, "candidate");
         fields(candidate, "id revision predecessor amount currency observedAt submittedAt", "predecessor");
         require("INR".equals(candidate.get("currency")), "currency");
-        // Only null was published. The AMOUNT predecessor is tested as a semantic reference separately.
-        if (candidate.get("predecessor") != null || "AMOUNT".equals(terms.get("mode"))) {
-            throw new UnsupportedOperationException("Non-null predecessor wire shape awaits review");
+        if ("AMOUNT".equals(terms.get("mode"))) {
+            fields(child(candidate, "predecessor"), "id revision");
+        } else if (candidate.get("predecessor") != null) {
+            throw new UnsupportedOperationException("Only in-place amount changes have a predecessor");
         }
         var manifest = child(terms, "manifest");
         byte[] bytes = manifestBytes(manifest);

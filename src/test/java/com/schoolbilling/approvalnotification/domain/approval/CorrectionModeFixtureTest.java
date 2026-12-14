@@ -37,8 +37,8 @@ class CorrectionModeFixtureTest {
                     candidate.put("revision", 2);
                     envelope.put("targetRevision", 2);
                     child(terms, "destinationSelectionAfter").put("revision", 2);
-                    // Omit the unresolved wire field from the sensitivity projection.
-                    candidate.remove("predecessor");
+                    var prior = child(terms, "sourceRevision");
+                    candidate.put("predecessor", Map.of("id", prior.get("id"), "revision", prior.get("revision")));
                 } else {
                     terms.put("sourceRevision", null);
                     source.put("effective", null);
@@ -92,10 +92,15 @@ class CorrectionModeFixtureTest {
             var predecessor = child(terms, "sourceRevision");
             assertEquals(child(source, "effective").get("id"), predecessor.get("id"));
             assertEquals((int) predecessor.get("revision") + 1, candidate.get("revision"));
+            var binding = candidate.remove("predecessor");
             assertThrows(IllegalArgumentException.class, () -> canonical(envelope));
-        } else {
-            assertArrayEquals(sortedJson(envelope), canonical(envelope));
+            candidate.put("predecessor", binding);
         }
+        assertArrayEquals(sortedJson(envelope), canonical(envelope));
+        var production = ApprovalVersion.fromCanonical(FingerprintSchema.V2, canonical(envelope));
+        var change = assertInstanceOf(BankCorrection.class, production.terms());
+        assertEquals(mode.name(), change.mode().name());
+        assertEquals(sha256(sortedJson(envelope)), production.digest());
     }
 
     @ParameterizedTest
@@ -154,7 +159,6 @@ class CorrectionModeFixtureTest {
                     : Map.of("id", candidate.get("id"), "revision", 1);
             default -> throw new AssertionError(field);
         };
-        // AMOUNT covers only the known-field projection until the predecessor format is published.
         var original = sha256(sortedJson(envelope));
         object.put(field, replacement);
         bindManifest();
@@ -163,7 +167,7 @@ class CorrectionModeFixtureTest {
         if (terms.get("mode").equals("HISTORICAL_FIRST_ENTRY") &&
                 (field.equals("sourceRevision") || field.equals("effective") || field.equals("historical"))) {
             assertThrows(IllegalArgumentException.class, () -> canonical(envelope), field);
-        } else if (!terms.get("mode").equals("AMOUNT")) {
+        } else {
             assertEquals(changed, sha256(canonical(envelope)), field);
         }
         object.put(field, old);
@@ -180,6 +184,10 @@ class CorrectionModeFixtureTest {
         var observed = sha256(canonical(envelope));
         candidate.put("amount", "0.00");
         assertNotEquals(observed, sha256(canonical(envelope)));
+        var version = ApprovalVersion.fromCanonical(FingerprintSchema.V2, canonical(envelope));
+        var correction = assertInstanceOf(BankCorrection.class, version.terms());
+        assertNull(correction.sourceRevision());
+        assertEquals("0.00", correction.candidate().observation().amount().value().toPlainString());
         assertNull(terms.get("sourceRevision"));
         terms.put("lateAuthorityApplicationId", null);
         assertThrows(IllegalArgumentException.class, () -> canonical(envelope));
@@ -194,6 +202,8 @@ class CorrectionModeFixtureTest {
         bindManifest();
         assertNull(terms.get("lateAuthorityApplicationId"));
         assertArrayEquals(sortedJson(envelope), canonical(envelope));
+        var version = ApprovalVersion.fromCanonical(FingerprintSchema.V2, canonical(envelope));
+        assertFalse(assertInstanceOf(BankCorrection.class, version.terms()).historical());
         manifest.remove("closings");
         assertThrows(IllegalArgumentException.class, () -> canonical(envelope));
     }

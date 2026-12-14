@@ -13,7 +13,13 @@ public final class ApprovalRequest {
     public enum ApplicationStatus { PENDING, APPLIED, STALE, FAILED }
 
     record Decision(UUID id, DecisionAction action, UUID personId, UUID challengeId,
-                    ApprovalVersion version, String reason, CommandIds commandIds, Instant decidedAt) {
+                    ApprovalVersion version, String reason, CommandIds commandIds, Instant decidedAt,
+                    CorrectionReview.Verified verified) {
+        Decision(UUID id, DecisionAction action, UUID personId, UUID challengeId,
+                 ApprovalVersion version, String reason, CommandIds commandIds, Instant decidedAt) {
+            this(id, action, personId, challengeId, version, reason, commandIds, decidedAt, null);
+        }
+
         Decision {
             Objects.requireNonNull(id);
             Objects.requireNonNull(action);
@@ -22,6 +28,10 @@ public final class ApprovalRequest {
             Objects.requireNonNull(version);
             Objects.requireNonNull(commandIds);
             Objects.requireNonNull(decidedAt);
+            if ((version.schema() == FingerprintSchema.V2) != (verified != null)) {
+                throw new IllegalArgumentException("Decision evidence must match the fingerprint schema");
+            }
+            if (verified != null) verified.require(id, action, personId, challengeId, version, reason, commandIds, decidedAt);
             if (personId.equals(version.requesterPersonId()) || decidedAt.isBefore(version.createdAt())
                     || !decidedAt.isBefore(version.expiresAt())) {
                 throw new IllegalArgumentException("Invalid decision evidence");
@@ -77,6 +87,9 @@ public final class ApprovalRequest {
         requireLivePending(at);
         requireSameTarget(next);
         var previous = version();
+        if (previous.schema() == FingerprintSchema.V2 && !previous.terms().equals(next.terms())) {
+            throw new IllegalArgumentException("Changed correction facts require a new change and request");
+        }
         if ((long) next.version() != (long) previous.version() + 1
                 || next.targetRevision() < previous.targetRevision()
                 || (next.contactId().equals(previous.contactId()) && next.contactVersion() < previous.contactVersion())
@@ -117,12 +130,57 @@ public final class ApprovalRequest {
         challenge.requireEligible(version(), action, scope, at);
         Decision outcome = new Decision(decisionId, action, scope.personId(), challenge.challengeId(),
                 version(), reason, ids, at);
+        close(outcome);
+    }
+
+    void decideCorrection(Decision outcome) {
+        requireLivePending(outcome.decidedAt());
+        if (outcome.verified() == null || !version().equals(outcome.version())) {
+            throw new IllegalArgumentException("Verified current correction required");
+        }
+        close(outcome);
+    }
+
+    private void close(Decision outcome) {
         decision = outcome;
-        if (action == DecisionAction.APPROVE) {
+        if (outcome.action() == DecisionAction.APPROVE) {
             status = Status.APPROVED;
             application = ApplicationStatus.PENDING;
         } else {
             status = Status.REJECTED;
+        }
+        lastTransitionAt = outcome.decidedAt();
+    }
+
+    /** A verified system disposition is distinct from requester cancellation. */
+    void withdrawPending(Instant at) {
+        requireChronology(at);
+        if (version().schema() != FingerprintSchema.V2 || status != Status.PENDING) {
+            throw new IllegalStateException("Pending correction required");
+        }
+        status = Status.CANCELLED;
+        lastTransitionAt = at;
+    }
+
+    void finishCorrection(CorrectionApplication.Outcome outcome, Instant at) {
+        requireChronology(at);
+        if (version().schema() != FingerprintSchema.V2 || status != Status.APPROVED) {
+            throw new IllegalStateException("Approved correction required");
+        }
+        requirePendingApplication();
+        switch (outcome) {
+            case CorrectionApplication.Applied applied -> {
+                var use = applied.receipt().attempt().use();
+                if (applied.replay() || !use.equals(CorrectionApplication.Use.of(version(), decision.id(),
+                        decision.verified().reviewId()))) {
+                    throw new IllegalArgumentException("Wrong correction effect");
+                }
+                resultId = use.reviewId();
+                application = ApplicationStatus.APPLIED;
+            }
+            case CorrectionApplication.Stale ignored -> application = ApplicationStatus.STALE;
+            case CorrectionApplication.Failed ignored -> application = ApplicationStatus.FAILED;
+            case CorrectionApplication.Recovery ignored -> throw new IllegalArgumentException("Unresolved application");
         }
         lastTransitionAt = at;
     }
@@ -178,7 +236,7 @@ public final class ApprovalRequest {
 
     private void requireApplicationBinding(UUID decisionId, ApprovalVersion current, Instant at) {
         requireChronology(at);
-        if (status != Status.APPROVED || !decision.id().equals(decisionId)) {
+        if (version().schema() != FingerprintSchema.V1 || status != Status.APPROVED || !decision.id().equals(decisionId)) {
             throw new IllegalStateException("Matching approved decision required");
         }
         requireSameTarget(current);
@@ -204,7 +262,8 @@ public final class ApprovalRequest {
         if (!current.schoolId().equals(candidate.schoolId()) || !current.requestId().equals(candidate.requestId())
                 || !current.requesterMembershipId().equals(candidate.requesterMembershipId())
                 || !current.requesterPersonId().equals(candidate.requesterPersonId())
-                || !current.targetId().equals(candidate.targetId()) || current.kind() != candidate.kind()) {
+                || !current.targetId().equals(candidate.targetId()) || current.kind() != candidate.kind()
+                || current.schema() != candidate.schema()) {
             throw new IllegalArgumentException("Request lineage or target mismatch");
         }
     }

@@ -7,9 +7,10 @@ import java.util.Objects;
 import java.util.UUID;
 
 /** Frozen facts for two non-posting operations. Account and observation ownership are checked by the target owner. */
-public sealed interface BankTerms permits BankTerms.SlotAuthorization, BankTerms.ObservationVerification {
+public sealed interface BankTerms permits BankTerms.SlotAuthorization, BankTerms.ObservationVerification, BankCorrection {
     enum Slot { MORNING, EVENING }
 
+    /** Original recording coordinates. Corrections require independent scope on both sides. */
     UUID accountId();
     LocalDate workingDate();
     Slot slot();
