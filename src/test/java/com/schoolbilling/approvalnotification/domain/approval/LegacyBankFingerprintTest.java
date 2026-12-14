@@ -57,6 +57,10 @@ class LegacyBankFingerprintTest {
         assertArrayEquals(bytes, sortedJson(fields));
         assertEquals(expected, sha256(bytes));
         assertEquals(expected, version(fields).digest());
+        var production = version(fields);
+        assertEquals(FingerprintSchema.V1, production.schema());
+        assertArrayEquals(bytes, production.canonicalBytes());
+        assertEquals(production, ApprovalVersion.fromCanonical(FingerprintSchema.V1, bytes));
         assertEquals("approval-bank-v1", fields.get("schema"));
         assertTrue(fields.containsKey("financialImpact"));
         assertNull(fields.get("financialImpact"));

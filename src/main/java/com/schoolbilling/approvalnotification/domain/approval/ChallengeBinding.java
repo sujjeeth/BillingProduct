@@ -26,18 +26,24 @@ public record ChallengeBinding(UUID challengeId, UUID sessionId, UUID schoolId, 
         }
     }
 
+    /** Binding equality alone never establishes eligibility. */
+    public boolean matchesVersion(ApprovalVersion proposal) {
+        return schoolId.equals(proposal.schoolId()) && requestId.equals(proposal.requestId())
+                && version == proposal.version() && digest.equals(proposal.digest())
+                && contactId.equals(proposal.contactId()) && contactVersion == proposal.contactVersion()
+                && destinationId.equals(proposal.destinationId());
+    }
+
     public void requireEligible(ApprovalVersion proposal, DecisionAction choice, DecisionScope scope, Instant at) {
         Objects.requireNonNull(proposal);
         Objects.requireNonNull(choice);
         Objects.requireNonNull(scope);
         Objects.requireNonNull(at);
-        boolean sameVersion = schoolId.equals(proposal.schoolId()) && requestId.equals(proposal.requestId())
-                && version == proposal.version() && digest.equals(proposal.digest());
         boolean sameRecipient = sessionId.equals(scope.sessionId()) && contactId.equals(scope.contactId())
                 && contactVersion == scope.contactVersion() && destinationId.equals(scope.destinationId());
         boolean validTime = !at.isBefore(proposal.createdAt()) && at.isBefore(expiresAt)
                 && !expiresAt.isAfter(proposal.expiresAt());
-        if (!sameVersion || !sameRecipient || choice != action || !validTime || !scope.matches(proposal)) {
+        if (!matchesVersion(proposal) || !sameRecipient || choice != action || !validTime || !scope.matches(proposal)) {
             throw new IllegalArgumentException("Decision does not match a current approval challenge");
         }
     }
