@@ -14,27 +14,33 @@ In S4 choose the identifier in the server command. Resolve the subject from the 
 
 [Permission.java](../../src/main/java/com/schoolbilling/tenant/Permission.java) defines the case-sensitive identifiers. The fixed role's admissible operation set is versioned by Java and a matching PostgreSQL CHECK. No runtime-writable global permission definitions exist. Permission.find performs exact resolution only. An unknown input has no fallback. Renaming an issued identifier needs an explicit data and compatibility migration. The catalog is a proposed mapping of the [business rules](business-rules.md). No new business operation is activated.
 
-| Area and rules | Identifiers | Boundary |
-|---|---|---|
-| Existing settings and academic catalogs · BR-14, 16 | ACADEMIC_CATALOG_READ, SETTINGS_READ, SETTINGS_UPDATE | Explicit lookup only. Update is limited to existing display settings |
-| Dashboard · BR-15 | DASHBOARD_READ | School and cutoff |
-| Students · BR-05, 06, 17 | STUDENT_READ, STUDENT_CREATE, STUDENT_UPDATE, STUDENT_ARCHIVE, STUDENT_IMPORT, ACADEMIC_TRANSITION_PREVIEW, ACADEMIC_TRANSITION_APPLY | Enrollment, authorized version and transition controls |
-| Fee management · BR-02, 03, 16, 17 | FEE_STRUCTURE_READ, FEE_STRUCTURE_CREATE, FEE_STRUCTURE_UPDATE, FEE_ASSIGN, FEE_CONCESSION_REQUEST | Immutable cohort and independent approval for concessions |
-| Collection and ledger · BR-01, 04, 18, 19 | FEE_COLLECTION_READ, FEE_COLLECT, FEE_LEDGER_READ, CHEQUE_CLEAR, CHEQUE_REJECT, FEE_ADJUSTMENT_REQUEST, FEE_REFUND_REQUEST | Posting, allocation and replay controls. Protected adjustments and refunds require independent approval |
-| Receipts · BR-04, 13 | RECEIPT_READ, RECEIPT_REPRINT | Immutable original and recipient scope |
-| Employees · BR-27 | EMPLOYEE_READ, EMPLOYEE_CREATE, EMPLOYEE_UPDATE, EMPLOYEE_ARCHIVE | No login or payroll rights implied |
-| Salary · BR-07, 21 | SALARY_LEDGER_READ, SALARY_STRUCTURE_UPDATE, SALARY_ACCRUE, SALARY_PAY, SALARY_CORRECTION_REQUEST | Effective terms, approval policy, open period, allocations and correction evidence |
-| Expenditure and income · BR-20, 21 | EXPENDITURE_READ, EXPENDITURE_CREATE, EXPENDITURE_CORRECTION_REQUEST, INCOME_CREATE | Typed source, evidence, accounting and correction authority |
-| Vendors and AP · BR-08, 21, 27 | VENDOR_READ, VENDOR_CREATE, VENDOR_UPDATE, VENDOR_ARCHIVE, PAYABLE_READ, VENDOR_INVOICE_CREATE, VENDOR_SETTLE, VENDOR_CREDIT_REQUEST | Master, recognition and settlement are separate |
-| Cash and bank books · BR-09, 22 | CASH_BOOK_READ, BANK_BOOK_READ, TRANSFER_RECORD, OPENING_BALANCE_REQUEST | School-owned accounts, approved opening terms and balanced posting |
-| Manual bank evidence · BR-10, 24, 28 | BANK_OBSERVATION_READ, BANK_OBSERVATION_DRAFT, BANK_SLOT_REQUEST, BANK_OBSERVATION_SUBMIT, BANK_CORRECTION_REQUEST | Require account-level scope and applicable independent authorization. Manual evidence never posts a journal |
-| Daily operations · BR-11 | DAY_READ, DAY_OPEN, DAY_CLOSE, DAY_REOPEN_REQUEST | Current authority, reconciliation and protected day transitions |
-| Reports · BR-13, 15, 25, 30 | REPORT_READ, REPORT_GENERATE, REPORT_EXPORT, REPORT_FINALIZE, REPORT_SUPERSEDE_REQUEST | Cutoff, recipient, download scope and supersession controls |
-| Staff, audit and settings · BR-14, 16, 23, 26, 27 | STAFF_ACCESS_READ, AUDIT_READ, CALENDAR_UPDATE, PAYMENT_METHOD_UPDATE | Restricted projections and configuration guards. No recovery authority |
-| Notifications · BR-13, 25, 29 | NOTIFICATION_READ, NOTIFICATION_RETRY, WHATSAPP_LOG_READ | Redacted delivery evidence. Dispatch and callback identities remain separate |
-| Request management · BR-12 | APPROVAL_REQUEST_READ, APPROVAL_REQUEST_CREATE, APPROVAL_REQUEST_CANCEL | Requester plus target permission and current terms |
-| Operator only · BR-23 | MEMBERSHIP_ADMIN, PERMISSION_ADMIN, CONTACT_VERIFY, CONTACT_RECOVER | Future restricted operator commands with independent review |
-| Correspondent only · BR-12, 24 | APPROVAL_APPROVE, APPROVAL_REJECT | S5 verifier only, never assignable to an accountant |
+This matrix is the single operation inventory for the [S4.1 service and allocation contract](permission-enforcement.md). Only the first row is assignable. **Planned**, **Account**, **Operator** and **Correspondent** all mean unavailable today. Each identifier gates its own action. Reading, changing, requesting, deciding and applying require separate authorization. A posting action always needs the owning command and central accounting controls.
+
+| Area and rules | Boundary | Identifiers | Operation limits |
+|---|---|---|---|
+| Catalog and settings · BR-14, 16 | Live | ACADEMIC_CATALOG_READ, SETTINGS_READ, SETTINGS_UPDATE | Three catalog lists, settings GET and display-name PUT respectively. See [route mapping](permission-enforcement.md#endpoint-contract) |
+| Dashboard · BR-15 | Planned | DASHBOARD_READ | School and cutoff summaries only |
+| Students · BR-17 | Planned | STUDENT_READ, STUDENT_CREATE, STUDENT_UPDATE, STUDENT_ARCHIVE, STUDENT_IMPORT | Scoped view and distinct master commands. Import gives no unrestricted enrollment or fee rights |
+| Academic transitions · BR-05, 06 | Planned | ACADEMIC_TRANSITION_PREVIEW, ACADEMIC_TRANSITION_APPLY | Preview has no effect. Apply only the authorized per-pupil manifest |
+| Fee structures · BR-03, 16, 17 | Planned | FEE_STRUCTURE_READ, FEE_STRUCTURE_CREATE, FEE_STRUCTURE_UPDATE, FEE_ASSIGN | View or version schedules. Assignment creates obligations under separate posting controls |
+| Concessions and corrections · BR-02, 19 | Planned | FEE_CONCESSION_REQUEST, FEE_ADJUSTMENT_REQUEST, FEE_REFUND_REQUEST | Propose frozen award, adjustment or refund. No decision, payout or reversal |
+| Collections and ledger · BR-01, 04, 18 | Planned | FEE_COLLECTION_READ, FEE_LEDGER_READ, FEE_COLLECT, CHEQUE_CLEAR, CHEQUE_REJECT | Separate collection and ledger views. Collect, clear or reject through typed settlement commands |
+| Receipts · BR-04, 13 | Planned | RECEIPT_READ, RECEIPT_REPRINT | Read or reproduce immutable authorized original. No new payment or number |
+| Employees · BR-27 | Planned | EMPLOYEE_READ, EMPLOYEE_CREATE, EMPLOYEE_UPDATE, EMPLOYEE_ARCHIVE | Restricted master fields and lifecycle only. No login or payroll rights |
+| Salary · BR-07, 21 | Planned | SALARY_LEDGER_READ, SALARY_STRUCTURE_UPDATE, SALARY_ACCRUE, SALARY_PAY, SALARY_CORRECTION_REQUEST | Separate ledger, terms, liability, settlement and correction proposal |
+| Expenditure and income · BR-20, 21 | Planned | EXPENDITURE_READ, EXPENDITURE_CREATE, EXPENDITURE_CORRECTION_REQUEST, INCOME_CREATE | Expense view, direct expense posting, correction proposal and other income posting |
+| Vendors · BR-27 | Planned | VENDOR_READ, VENDOR_CREATE, VENDOR_UPDATE, VENDOR_ARCHIVE | Separate master commands. No payment authority |
+| Payables · BR-08, 21 | Planned | PAYABLE_READ, VENDOR_INVOICE_CREATE, VENDOR_SETTLE, VENDOR_CREDIT_REQUEST | View, recognize liability, settle or propose credit |
+| Cash and bank books · BR-09, 22 | Planned | CASH_BOOK_READ, BANK_BOOK_READ, TRANSFER_RECORD, OPENING_BALANCE_REQUEST | View each book, record settled internal transfer or request opening terms. No bank initiation |
+| Manual bank · BR-10, 24, 28 | Account | BANK_SLOT_REQUEST, BANK_OBSERVATION_DRAFT, BANK_OBSERVATION_SUBMIT, BANK_OBSERVATION_READ, BANK_CORRECTION_REQUEST | Propose slot, enter draft, submit exact revision, view or propose correction. [Independent review and application](permission-enforcement.md#manual-bank-evidence) |
+| Daily operations · BR-11 | Planned | DAY_READ, DAY_OPEN, DAY_CLOSE, DAY_REOPEN_REQUEST | Read, open, close under reconciliation and decision guards or propose exceptional reopening |
+| Reports · BR-13, 15, 25, 30 | Planned | REPORT_READ, REPORT_GENERATE, REPORT_EXPORT, REPORT_FINALIZE, REPORT_SUPERSEDE_REQUEST | View, generate, disclose, freeze or propose successor. Recheck cutoff and recipient |
+| Staff and audit · BR-14, 23, 26, 27 | Planned | STAFF_ACCESS_READ, AUDIT_READ | Distinct redacted projections. Neither grants administration or export |
+| Settings · BR-16, 27 | Planned | CALENDAR_UPDATE, PAYMENT_METHOD_UPDATE | Guard calendar and payment configuration separately from display settings |
+| Notifications · BR-13, 25, 29 | Planned | NOTIFICATION_READ, NOTIFICATION_RETRY, WHATSAPP_LOG_READ | Redacted status, authorized redrive or redacted channel log. Separate dispatch identity |
+| Requests · BR-12 | Planned | APPROVAL_REQUEST_READ, APPROVAL_REQUEST_CREATE, APPROVAL_REQUEST_CANCEL | Target visibility for read. Current requester and target rights for creation or cancellation |
+| Administration · BR-23 | Operator | MEMBERSHIP_ADMIN, PERMISSION_ADMIN, CONTACT_VERIFY, CONTACT_RECOVER | Restricted lifecycle, allocation, verification and recovery commands with school mandate and dual control |
+| Independent decisions · BR-12, 24 | Correspondent | APPROVAL_APPROVE, APPROVAL_REJECT | S5 restricted principal, exact action and version. No application authority |
 
 Of 80 identifiers, three support live lookup. All others are unavailable, including 66 planned, five account-scoped, four operator and two correspondent operations. V5 rejects storage of all 77. `bank_account_permissions` depends on financial_accounts and this new membership grant. Defer it to the planned observation package. Neither a bank book permission nor school membership supplies the missing account scope. No external banking connection is involved.
 
