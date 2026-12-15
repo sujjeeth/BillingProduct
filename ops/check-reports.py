@@ -4,6 +4,14 @@ import json
 import xml.etree.ElementTree as ET
 import migration_plan
 
+APPROVAL = "approvalnotification.domain.approval."
+
+
+def invocations(signature, count):
+    """Require each indexed Surefire invocation so duplicate rows cannot hide a missing case."""
+    return {f"{signature}[{i}]" for i in range(1, count + 1)}
+
+
 required = {
     "auth.infrastructure.HostedAuthTest": {"rejectsHostedAuthDowngrades"},
     "shared.persistence.DeploymentTest": {"rejectsUnsafeProductionInputs", "enforcesHostedTrustAndPoolBounds"},
@@ -74,6 +82,165 @@ required = {
         foreignPathCannotBeOverriddenBySchoolHeader scopesCatalogAndSectionParentsInBothDirections
         enforcesPaginationBoundsOnEveryCatalog validatesSettingsBoundariesBeforeChangingState
         competingSettingsWritesHaveOneWinnerAndOneAudit clearsAllScopeKeysAfterServiceCommitRollbackAndDenial
+    """.split()),
+    APPROVAL + "ApprovalLifecycleRegressionTest": set("""
+        cancellationReplayAfterDeadlineCannotReopenOrExpireTheLineage
+        expiryCleanupCannotCloseASuccessorUsingTheOldRevision
+        aSameActionResendFencesTheEarlierChallengeEvenWithNewCommandKeys
+        concurrentDecisionRetriesForOneChallengeRecoverOneReceipt
+        olderTargetCannotReplaceOrReceiveApprovalForTheCurrentRevision
+        rejectionAndChangedReasonReplayLeavePriorEvidenceUntouched
+        correctionBecomesAnOwnerResultOnlyUponApplicationAndExactlyOnce
+        failedOwnerReadOrApplyCannotLeaveASuccessReceipt
+    """.split()),
+    APPROVAL + "ApprovalRequestTest": set("""
+        createsPendingRequest refusesLaterVersionAtCreation approvalStartsPendingApplication rejectionIsTerminal
+        missingRejectionReasonChangesNothing rejectsInvalidReasonWithoutChangingState
+        cancellationRequiresOriginalRequesterAndCurrentVersion expiryBoundaryRejectsLateDecision
+        allowsDecisionImmediatelyBeforeExpiry refusesDuplicateOrOppositeDecision
+        supersedesWithoutChangingPreviouslyReviewedTerms enforcesSuccessorOrder
+        recordsApplicationSeparatelyAndRefusesSecondResult
+        applicationRejectsMissingOrMismatchedDecisionAndVersion staleTargetCannotApply
+        originalDecisionCannotApplyChangedTerms recordsPermanentFailure transientFailureAllowsRetry
+        rejectsBackdatedApplication manualSlotApprovalCannotDecideSubmittedObservation
+    """.split()),
+    APPROVAL + "ApprovalV6CompatibilityTest": {
+        "sameRetryKeyRemainsIndependentAcrossSchools", "sharedComparisonOutcomesOnlyEstablishIndependence",
+        "approvalPermissionsRemainOutsideLiveLookup"},
+    APPROVAL + "ApprovalVersionTest": set("""
+        slotCanonicalVector correctedObservationCanonicalVector unicodeCorrectionCanonicalVector
+        versionDigestBindsSchoolVersionContactAndTargetRevision changedMaterialRetainsOriginalFrozenTerms
+        authorizationAndVerificationBindDistinctPurposesAndSlots rejectsMissingBindingAndNonpositiveVersions
+        rejectsEmptyOrBackwardsValidityInterval rejectsFutureObservationAndInvalidCorrectionPredecessor
+        rejectsInvalidObservationAmounts bindsCorrectionReasonExactlyAndRejectsMalformedText
+        diagnosticTextRedactsFrozenFacts
+    """.split()),
+    APPROVAL + "BankCorrectionTest": set("""
+        buildsThePublishedEnvelopeDirectlyFromTypedFacts
+        copiesAndSortsBothSetsWithoutMutatingInputsOrExposingInternalBytes
+        rejectsDuplicateTupleIdentitiesEvenWhenOtherEvidenceChanges
+        destinationHistoryUsesItsOwnCounterAndCandidateMustBeFresh
+        amountSeparatesTheLatestSubmissionFromTheEffectiveBaselineButCannotBeIssued
+        staleOrInconsistentRevisionIdentitiesAreRejected
+        rejectsDifferentOuterTargetRevisionSchoolOrPrematureReview
+        rejectsSubMicrosecondEvidenceWithoutRoundingAndFutureObservations
+    """.split()) | invocations("combinedCoordinatesCannotMasqueradeAsASingleMove(Mode)", 2),
+    APPROVAL + "BankFingerprintTest": set("""
+        supportedSchemasCannotBeInterchangedOrInferred bindsBothSidesAndEveryOuterActorOrVersion
+        rejectsMixedSchoolDayAndCoordinateFactsEvenWithValidTypes
+        bindsDistinctSubmittedAndEffectiveRevisionsAndTheExactCandidate
+        staleDigestIsRejectedAndRefreezingChangesTheChallengeForEveryDependency
+        historicalFlagRequiresGrantAndTheRightClosedDay
+        historicalFirstEntryRequiresAGapAndIndependentlyBoundLateAuthority
+        cannotSupplyUnconfirmedPredecessorOrRemainingSelection exactMoneyNullsPrecisionAndWireTypesAreMandatory
+        rejectsExtraFieldsDuplicatedKeysTrailingDataAndUnsortedStoredBytes
+    """.split()) | invocations("rejectsUnsupportedIdentifiers(String)", 4),
+    APPROVAL + "ChallengeBindingTest": set("""
+        bindsExplicitAction expiresAtChallengeDeadline refusesPreCreationUseAndOverlongChallenge
+        redactsDecisionInputsInDiagnostics
+    """.split()) | (
+        invocations("rejectsMismatchedScope(String, DecisionScope)", 9)
+        | invocations("rejectsMismatchedChallenge(String, ChallengeBinding)", 7)),
+    APPROVAL + "CorrectionApplicationTest": set("""
+        changedUseOrCallerCannotConsumeOrRetrieveReceipt applicationDeadlineIsExclusive
+        aMissingMoveReservationInvalidatesBothSidesAndCannotBeRestoredByReplay
+        unrelatedEvidenceIsDeniedWithoutInvalidatingAnotherTenant
+        pendingWithdrawalNeedsCurrentAuthorityAndNoReplacementFacts
+        rotationAfterCommitCannotRewriteTheResultOrDiscloseItsReceipt
+        unknownOutcomeRetainsReservationsUntilAConfirmedRollbackAndExactRetry
+        confirmedPermanentFailureReleasesOnlyAfterDurableLookup
+        withdrawalDuringAmbiguityWaitsForLookupAndFencesRolledBackUse
+        aCommittedReceiptWinsEvenIfTheContactWasWithdrawnDuringRecovery
+        recoveryCannotAcceptANewEffectAfterWithdrawal unrelatedReceiptsAndRollbackEvidenceNeverFreeReservations
+        noOwnerReentryCanConsumeOrReleaseAnInFlightAttempt twoLocalDeliveryAttemptsWithOneKeyReachTheOwnerOnce
+    """.split()) | (
+        invocations("approveOnlyOpensPendingAndOneTypedResultReleasesAllHolds(String)", 5)
+        | invocations("frozenSnapshotSubstitutionCannotReachTheOwner(String)", 6)
+        | invocations("withdrawalAfterDecisionPreservesTheDecisionAndFencesAllUse(Invalidation)", 5)),
+    APPROVAL + "CorrectionAuthorityTest": set("""
+        noServiceOrIncompleteServiceFailsClosed sameIdentifierOrMissingComparisonCannotOverrideTheVeto
+        aVerifierThatCannotRevalidateTheDecisionCannotApplyIt
+        swappingTheOwnersOfTwoSignedSnapshotsCannotPassWithAnUnchangedAccountSet
+        wrongPurposeForeignSchoolAndInsufficientAccountCoverageAreDenied
+        failedAccessDoesNotReadProtectedRowsOrAttemptProof
+        bothAppliedSlotGrantsAndTrueRemainingSelectionAreRequired
+        aHistoricalFlagCannotOverrideTheLockedDayOrTheActualClosingInventory
+        lateGrantCannotBeInferredFromOrdinaryOrHistoricalPermission
+        delegationIsDirectScopedTimeBoundAndPinnedAcrossAttempts
+        wrongRecipientSessionAndExpiryBlockUseBeforeRecordingDecision
+        sameSessionReplacementAndRenewalFenceEarlierProofWithoutReleasingHolds
+        expiredAndCancelledRequestsReleaseOnlyOnce aSessionCannotChangeIdentityOrMoveItsClockBackwards
+        additionalRenewalsCannotRecycleAReviewAndRequireANewVerifiedSession
+        onlyTheOriginalAuthorizedCancellationCanReplay
+        exactDecisionReplayRequiresFreshProtectedAccessAndCannotChangeActionOrRecipient
+        refusalRequiresItsOwnProofAndProtectedReasonAndReleasesBothSlots
+    """.split()) | (
+        invocations("vetoesEachHumanAtIssueAndAgainAtDecision(Comparison)", 2)
+        | invocations("rechecksBothIdentitiesAtUseWithoutReplayingProof(Comparison)", 2)
+        | invocations("oppositeSessionChoiceCanNeverOverrideTheWinner(DecisionAction)", 2)
+        | invocations("oneOrBothReservationsMustExistBeforeOpeningAndRemainLiveUntilDecision(String)", 5)),
+    APPROVAL + "CorrectionCutoverTest": set("""
+        onlyLegacyCorrectionsAreFencedOnSchoolCutover
+        retirementLeavesOriginalEvidenceAndDoesNotTransferChallengeOrRequest
+        noCutoverBypassForMissingCancellationAuthorityOrWrongGeneration
+        sameSlotCannotHideADifferentOriginalSubmission decisionWinningTheRaceBlocksCutoverUntilReconciled
+    """.split()),
+    APPROVAL + "CorrectionLifecycleTest": set("""
+        contactRenewalKeepsTheReservedChangeAndFencesPreviousProof
+        cannotUpgradeOrDowngradeEvenWhenLegacyTargetKindAndIdentifiersMatch
+        changedAmountOrDependencyRequiresANewChangeAndRequest
+        independentlyVetoesEitherActorIncludingUnavailableComparisons
+        referenceRepositoryDeniesV2ChallengeAndLeavesPendingReviewCancellable
+    """.split()) | invocations("legacyScopeCannotIssueDecideOrApplyEvenForAnExactDigest(DecisionAction)", 2),
+    APPROVAL + "CorrectionModeFixtureTest": set("""
+        historicalFirstEntryDistinguishesMissingEvidenceFromAnExplicitZero
+        openCorrectionKeepsExplicitEmptyCollectionsAndNullAuthorities
+    """.split()) | (
+        invocations("expectedCoordinatesSelectionsAndIndependentRevisionNumbers(Mode)", 5)
+        | invocations("substitutionsCannotKeepTheFingerprintOfTheReviewedFields(Mode)", 5)),
+    APPROVAL + "CorrectionVectorsTest": set("""
+        latestSubmissionIsNotNecessarilyTheVerifiedBaseline
+        movingAnUnverifiedRevisionMustPreserveTheOtherEffectiveSource
+        movingEffectiveSelectionBindsExactRemainingSourceOrGap aLateCorrectionBindsTheIndependentDestinationGrant
+    """.split()) | invocations("matchesIndependentPythonBytesAndHashes(String, Mode, int, String)", 5),
+    APPROVAL + "LegacyBankFingerprintTest": set("""
+        eachIdentityRevisionAndClockFieldIsIndividuallyBound
+        bothKindsBindEveryCoordinateAndTheObservationBindsExactEvidence
+        predecessorAndExactReasonCannotBeSubstituted
+    """.split()) | invocations("frozenBytesAndProductionDigestAgree(String, int, String)", 4),
+    APPROVAL + "ProposedBankFingerprintTest": set("""
+        reproducesBothPublishedHashesAndEveryCanonicalByteFromUnsortedInput
+        preservesWhitespaceAndUnicodeReasonInUtf8WithoutNormalization
+        sortsClosingsEvenWhenInputIsReversedAndReportsByNumericRevision
+        tamperedManifestCannotKeepTheOriginalDigest addingOrRemovingAReportRequiresANewManifestAndEnvelope
+        historicalBaselineCannotBeEmptyOrPartial explicitNullIsDistinctFromAnOmittedKeyOrMissingRequiredValue
+        rejectsUnknownSchemaModeFieldsAndMalformedIdentifiers
+        rejectsNonCanonicalMonetaryAndTimestampFormsBeforeHashing
+        malformedDuplicateOrTrailingJsonCannotBecomeCanonicalInput
+        unpublishedPredecessorShapeCannotBeMistakenForAnApprovedWireFormat
+    """.split()) | invocations("rejectsDuplicateIdentityEvenWithDifferentDigest(String)", 2),
+    APPROVAL + "ReferenceApprovalRepositoryTest": set("""
+        preservesOriginalReceiptAndRejectsChangedIntentOrDuplicateId unknownRequestCannotBeMutatedOrApplied
+        missingSchoolAndInvalidRevisionFailClosed
+        otherSchoolCannotReadOrChangeEvenWithValidIdentifiersAndActorReferences
+        challengeCannotAuthorizeAnotherSchoolsLocalRequest keysetPagesAreBoundedLiveAndTenantScopedBeforeLimiting
+        supersessionPreservesHistoryAndFencesOldChallengeAndUpdates requesterCannotApproveOrCancelAsSomeoneElse
+        changedAmountOrTargetRevisionCannotReceivePendingDecision
+        onlyLatestChallengeCanDecideAndRejectionCannotBeApplied deadlineOfChallengeCanPrecedeRequestDeadline
+        cancellationIsFinalAndOnlyExactRetryReplays approvalOpensOnePendingApplicationAndReplayCannotChangeIt
+        appliedReceiptResolvesLostResponseWithoutReenteringOwner
+        wrongDecisionVersionOrSchoolCannotApplyOrInvalidate
+        tenThousandCannotAuthorizeTwentyThousandEvenAtTheSameRevision
+        confirmedObsolescencePreservesDecisionAndPermanentlyInvalidatesUse
+        rotatedContactCannotUseAnExistingAuthorization
+        ownerFailureLeavesNoReceiptOrPreConsumptionAndRetryCanSucceed
+        confirmedPermanentFailureClosesApplicationWithoutResult
+        independentSessionsCompetingForOppositeDecisionsHaveOneWinner cancellationAndDecisionAreMutuallyExclusive
+        revisionAndDecisionCannotBothWin expiryWinsAtDeadlineEvenBeforeWorkerRuns
+        ownerCutoffBlocksUseWhileCleanupCannotRewriteDecision
+        requestDeadlineAloneCannotExpireAnAlreadyApprovedDecision useCutoffIsCheckedAfterWaitingForTheTargetLock
+        invalidationAndApplicationCannotOverwriteOneAnother competingConsumersInvokeTheOwnerExactlyOnce
+        concurrentDeliveryOfSameIntentRecoversOneResult
     """.split()),
 }
 

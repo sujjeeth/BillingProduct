@@ -23,10 +23,14 @@ with tempfile.TemporaryDirectory() as directory:
     authorization_report = authorization.read_bytes()
     security = target.with_name("TEST-com.schoolbilling.DatabaseSecurityIT.xml")
     security_report = security.read_bytes()
+    approval = (root / "target/surefire-reports" /
+                "TEST-com.schoolbilling.approvalnotification.domain.approval.CorrectionVectorsTest.xml")
+    approval_report = approval.read_bytes()
     original = target.read_bytes()
     for case in ("complete", "missing", "omitted", "skipped", "inconsistent", "failure", "error",
                  "missing migration suite", "missing identity suite", "missing authorization suite",
-                 "missing security suite", "missing security case", "missing inventory"):
+                 "missing security suite", "missing security case", "missing approval suite",
+                 "missing approval case", "replaced approval invocation", "missing inventory"):
         tree = ET.fromstring(original)
         if case == "omitted":
             tree.remove(tree.find("testcase"))
@@ -61,6 +65,19 @@ with tempfile.TemporaryDirectory() as directory:
             security.write_bytes(ET.tostring(partial))
         else:
             security.write_bytes(security_report)
+        if case == "missing approval suite":
+            approval.unlink()
+        elif case in ("missing approval case", "replaced approval invocation"):
+            partial = ET.fromstring(approval_report)
+            if case == "missing approval case":
+                partial.remove(next(row for row in partial.findall("testcase") if "[" not in row.attrib["name"]))
+                partial.set("tests", str(len(partial.findall("testcase"))))
+            else:
+                rows = [row for row in partial.findall("testcase") if row.attrib["name"].endswith("]")]
+                rows[0].set("name", rows[1].attrib["name"])
+            approval.write_bytes(ET.tostring(partial))
+        else:
+            approval.write_bytes(approval_report)
         result = subprocess.run([sys.executable, "-B", checker], cwd=root, capture_output=True)
         if (result.returncode == 0) != (case == "complete"):
             raise SystemExit(f"Unexpected evidence gate result for {case}")
