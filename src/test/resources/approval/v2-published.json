@@ -1,0 +1,100 @@
+{
+  "schema": "approval-bank-v2",
+  "schoolId": "00000000-0000-4000-8000-000000000001",
+  "requestId": "00000000-0000-4000-8000-00000000000c",
+  "version": 1,
+  "requesterMembershipId": "00000000-0000-4000-8000-000000000002",
+  "requesterPersonId": "00000000-0000-4000-8000-000000000003",
+  "targetId": "00000000-0000-4000-8000-00000000000d",
+  "targetRevision": 1,
+  "contactId": "00000000-0000-4000-8000-00000000000e",
+  "contactVersion": 2,
+  "destinationId": "00000000-0000-4000-8000-00000000000f",
+  "createdAt": "2026-12-12T04:00:00.000000Z",
+  "expiresAt": "2026-12-12T04:30:00.000000Z",
+  "kind": "BANK_OBSERVATION_VERIFICATION",
+  "financialImpact": null,
+  "materialTerms": {
+    "mode": "MOVE_ACCOUNT_AND_SLOT",
+    "historical": true,
+    "reason": "Evening balance recorded under the morning account",
+    "recorderPersonId": "00000000-0000-4000-8000-000000000003",
+    "source": {
+      "accountId": "00000000-0000-4000-8000-000000000005",
+      "slotId": "00000000-0000-4000-8000-000000000007",
+      "policyId": "00000000-0000-4000-8000-00000000001e",
+      "policyRevision": 2,
+      "schoolId": "00000000-0000-4000-8000-000000000001",
+      "dayId": "00000000-0000-4000-8000-000000000004",
+      "businessDate": "2026-12-10",
+      "slot": "MORNING",
+      "aggregateVersion": 8,
+      "effective": {"id": "00000000-0000-4000-8000-00000000000a", "revision": 1},
+      "reservationId": "00000000-0000-4000-8000-000000000021",
+      "slotAuthorityApplicationId": "00000000-0000-4000-8000-000000000023"
+    },
+    "destination": {
+      "accountId": "00000000-0000-4000-8000-000000000006",
+      "slotId": "00000000-0000-4000-8000-000000000008",
+      "policyId": "00000000-0000-4000-8000-00000000001f",
+      "policyRevision": 2,
+      "schoolId": "00000000-0000-4000-8000-000000000001",
+      "dayId": "00000000-0000-4000-8000-000000000004",
+      "businessDate": "2026-12-10",
+      "slot": "EVENING",
+      "aggregateVersion": 2,
+      "effective": null,
+      "reservationId": "00000000-0000-4000-8000-000000000022",
+      "slotAuthorityApplicationId": "00000000-0000-4000-8000-000000000024"
+    },
+    "sourceRevision": {
+      "id": "00000000-0000-4000-8000-00000000000a",
+      "revision": 1,
+      "amount": "990.00",
+      "observedAt": "2026-12-10T11:00:00.000000Z"
+    },
+    "candidate": {
+      "id": "00000000-0000-4000-8000-00000000000b",
+      "revision": 1,
+      "predecessor": null,
+      "amount": "995.00",
+      "currency": "INR",
+      "observedAt": "2026-12-10T11:00:00.000000Z",
+      "submittedAt": "2026-12-12T04:00:00.000000Z"
+    },
+    "sourceSelectionAfter": null,
+    "destinationSelectionAfter": {"id": "00000000-0000-4000-8000-00000000000b", "revision": 1},
+    "lateAuthorityApplicationId": null,
+    "historicalPermissionGrantId": "00000000-0000-4000-8000-000000000027",
+    "manifest": {
+      "closings": [
+        {
+          "dayId": "00000000-0000-4000-8000-000000000004",
+          "statementId": "00000000-0000-4000-8000-000000000014",
+          "statementRevision": 3,
+          "snapshotId": "00000000-0000-4000-8000-000000000015",
+          "cutoff": 120,
+          "snapshotDigest": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        {
+          "dayId": "00000000-0000-4000-8000-000000000004",
+          "statementId": "00000000-0000-4000-8000-000000000014",
+          "statementRevision": 3,
+          "snapshotId": "00000000-0000-4000-8000-000000000016",
+          "cutoff": 120,
+          "snapshotDigest": "2222222222222222222222222222222222222222222222222222222222222222"
+        }
+      ],
+      "reports": [
+        {
+          "runId": "00000000-0000-4000-8000-000000000017",
+          "reportRevision": 2,
+          "snapshotId": "00000000-0000-4000-8000-000000000018",
+          "snapshotDigest": "3333333333333333333333333333333333333333333333333333333333333333",
+          "documentDigest": "4444444444444444444444444444444444444444444444444444444444444444"
+        }
+      ]
+    },
+    "manifestDigest": "94cb5e46b6bdf3285c436a3fa25a75301a5ffb5c65c205d8b671189818911be9"
+  }
+}
