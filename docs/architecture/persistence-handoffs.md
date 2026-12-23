@@ -1,6 +1,6 @@
 # Persistence handoffs for S3.5
 
-Start with the [S3.5 readiness matrix](shared-database-acceptance.md#developer-readiness) and [S4.1 implementation handoffs](permission-enforcement.md#developer-handoffs). Both developers use the [database security contract](database-security.md) and [executable evidence](database-security-acceptance.md). Keep the V6 policies and the three attribution columns on runtime audit reads. The database rechecks current membership on each statement. A callback cannot authorize work in another transaction.
+Start with the [S3.5 readiness matrix](shared-database-acceptance.md#developer-readiness) and [S4.2 implementation handoffs](permission-enforcement.md#developer-handoffs). Both developers use the [database security contract](database-security.md) and [executable evidence](database-security-acceptance.md). Keep the V6 policies and the three attribution columns on runtime audit reads. The database rechecks current membership on each statement. A callback cannot authorize work in another transaction.
 
 Sujjeeth reviews every migration, resolves conflicts and assigns numbers centrally against the [current graph](migration-registry.md). Send a package ID, target fields, keys and policy diff, command transaction, recovery plan and tests before SQL allocation. Do not copy a colleague's repository or integrate another branch as part of this handoff. These contracts describe pending work unless marked available.
 
@@ -14,7 +14,7 @@ S3.2 adds SchoolAccess.readAsAccountant and writeAsAccountant for internal accou
 
 ### S3.3 lookup
 
-Use a verified subject and requested school with SchoolAccess.readAsAccountant or writeAsAccountant. Select the [operation](shared-authorization.md) on the server, then call actor.decide inside the callback. Only GRANTED satisfies this one prerequisite. Stop on DENIED, UNAVAILABLE, failed context or SQL error. Never store a decision for a retry. Losing a grant takes effect on the next lookup. An inactive membership closes its school. Revoke surviving grants before reactivation. Runtime cannot administer these records.
+For business services use [SchoolOperations](permission-enforcement.md#reusing-the-guard) with the verified subject and requested school. Select the [operation](shared-authorization.md) on the server. The guard uses the raw accountant callback internally. Keep N-AP1 and D-M1 pure domain work independent until the required permissions and persistence exist. Only GRANTED satisfies this one prerequisite. Stop on DENIED, UNAVAILABLE, failed context or SQL error. Never store a decision for a retry. Losing a grant takes effect on the next lookup. An inactive membership closes its school. Revoke surviving grants before reactivation. Runtime cannot administer these records.
 
 ## Nishanth · approval and notification
 

@@ -23,6 +23,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.*;
 import tools.jackson.databind.*;
 import static com.schoolbilling.LocalFoundation.*;
+import static com.schoolbilling.tenant.Permission.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -33,6 +34,17 @@ class FoundationIT {
         try { return new LocalFoundation(); }
         catch (Exception ex) { throw new ExceptionInInitializerError(ex); }
     }
+    private static OperationGrants grants;
+
+    @BeforeAll static void prepareOperator() throws SQLException {
+        grants = new OperationGrants(LOCAL);
+    }
+
+    @AfterEach void retireFixtureGrants() throws SQLException {
+        grants.retire(SCHOOL_A);
+        grants.retire(SCHOOL_B);
+    }
+
     @AfterAll static void stop() { LOCAL.close(); }
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry r) {
@@ -55,11 +67,25 @@ class FoundationIT {
 
     @Test void contractCoversApiOperations() throws Exception {
         var contract = json.readTree(java.nio.file.Path.of("docs/openapi.json").toFile()).get("paths");
+        String school = "/api/v1/schools/{school}";
+        var catalog = List.of("ACADEMIC_CATALOG_READ");
+        var grantsByRoute = Map.of("get /api/v1/me", List.of(),
+                "get " + school + "/settings", List.of("SETTINGS_READ"),
+                "put " + school + "/settings", List.of("SETTINGS_UPDATE"),
+                "get " + school + "/academic-years", catalog,
+                "get " + school + "/classes", catalog,
+                "get " + school + "/classes/{classId}/sections", catalog);
         Set<String> documented = new TreeSet<>();
         for (String path : contract.propertyNames()) {
-            if (path.startsWith("/api/v1/"))
-                for (String method : contract.get(path).propertyNames()) documented.add(method+" "+path);
+            if (!path.startsWith("/api/v1/")) continue;
+            for (String method : contract.get(path).propertyNames()) {
+                String route = method + " " + path;
+                documented.add(route);
+                assertEquals(json.writeValueAsString(grantsByRoute.get(route)),
+                        contract.get(path).get(method).path("x-required-permissions").toString(), route);
+            }
         }
+        assertEquals(grantsByRoute.keySet(), documented);
         Set<String> implemented = new TreeSet<>();
         for (var route : routes.getHandlerMethods().keySet()) {
             for (String path : route.getPatternValues()) {
@@ -103,6 +129,8 @@ class FoundationIT {
     }
 
     @Test void foreignPathCannotBeOverriddenBySchoolHeader() throws Exception {
+        grants.grant(SUBJECT_A, SCHOOL_A, SETTINGS_READ, SETTINGS_UPDATE);
+        grants.grant(SUBJECT_B, SCHOOL_B, SETTINGS_READ);
         String foreign = path(SCHOOL_B)+"/settings";
         String owner = LOCAL.token(SUBJECT_B,c -> {});
         var before = request(owner,foreign,null,null);
@@ -120,6 +148,8 @@ class FoundationIT {
     }
 
     @Test void scopesCatalogAndSectionParentsInBothDirections() throws Exception {
+        grants.grant(SUBJECT_A, SCHOOL_A, ACADEMIC_CATALOG_READ);
+        grants.grant(SUBJECT_B, SCHOOL_B, ACADEMIC_CATALOG_READ);
         String a = token(), b = LOCAL.token(SUBJECT_B,c -> {});
         for (boolean first : List.of(true,false)) {
             String bearer = first ? a : b;
@@ -139,6 +169,7 @@ class FoundationIT {
     }
 
     @Test void enforcesPaginationBoundsOnEveryCatalog() throws Exception {
+        grants.grant(SUBJECT_A, SCHOOL_A, ACADEMIC_CATALOG_READ);
         String bearer = token();
         for (String suffix : List.of("/academic-years","/classes","/classes/"+id(401)+"/sections")) {
             String url = path(SCHOOL_A)+suffix+"?";
@@ -154,6 +185,7 @@ class FoundationIT {
     }
 
     @Test void validatesSettingsBoundariesBeforeChangingState() throws Exception {
+        grants.grant(SUBJECT_A, SCHOOL_A, SETTINGS_READ, SETTINGS_UPDATE);
         String url = path(SCHOOL_A)+"/settings", bearer = token();
         var before = request(bearer,url,null,null);
         long version = json.readTree(before.body()).get("version").asLong();
@@ -171,6 +203,7 @@ class FoundationIT {
     }
 
     @Test void competingSettingsWritesHaveOneWinnerAndOneAudit() throws Exception {
+        grants.grant(SUBJECT_A, SCHOOL_A, SETTINGS_READ, SETTINGS_UPDATE);
         String url = path(SCHOOL_A)+"/settings", bearer = token();
         long version = json.readTree(request(bearer,url,null,null).body()).get("version").asLong();
         var requests = new ArrayList<java.util.concurrent.CompletableFuture<HttpResponse<String>>>();
@@ -256,6 +289,7 @@ class FoundationIT {
     }
 
     @Test void verifiesLiveOpenApiSchemas() throws Exception {
+        grants.grant(SUBJECT_A, SCHOOL_A, SETTINGS_READ, SETTINGS_UPDATE, ACADEMIC_CATALOG_READ);
         String me = "/api/v1/me";
         verifyResponse(me,"get",200,request(token(),me,SCHOOL_A,null));
         verifyResponse(me,"get",401,request(null,me,SCHOOL_A,null));
@@ -398,6 +432,7 @@ class FoundationIT {
         assertEquals(403,me(LOCAL.token(SUBJECT_A,c -> c.claim("aal",null)),SCHOOL_A));
     }
     @Test void deniesUnknownSchoolAndOtherSchoolApi() throws Exception {
+        grants.grant(SUBJECT_A, SCHOOL_A, SETTINGS_READ, SETTINGS_UPDATE, ACADEMIC_CATALOG_READ);
         assertEquals(403,me(token(),UUID.randomUUID()));
         assertEquals(403,me(LOCAL.token(SUBJECT_A,c -> c.claim("school_id",SCHOOL_B.toString())),SCHOOL_B));
         assertEquals(403,request(token(),path(SCHOOL_B)+"/settings",null,null).statusCode());
@@ -480,6 +515,7 @@ class FoundationIT {
         }
     }
     @Test void readsBoundedCatalogAndHidesForeignClass() throws Exception {
+        grants.grant(SUBJECT_A, SCHOOL_A, ACADEMIC_CATALOG_READ);
         for (String suffix : List.of("/academic-years","/classes","/classes/"+id(401)+"/sections")) {
             var response = request(token(),path(SCHOOL_A)+suffix+"?page=0&size=1",null,null);
             assertEquals(200,response.statusCode(),response.body());
@@ -502,6 +538,7 @@ class FoundationIT {
         assertFalse(response.body().contains("Exception"));
     }
     @Test void typedRequestInputsRejectSqlPunctuationWithoutEchoingValues() throws Exception {
+        grants.grant(SUBJECT_A, SCHOOL_A, ACADEMIC_CATALOG_READ);
         String bearer=token(), invalid="invalid%27marker", root=path(SCHOOL_A);
         for (String url : List.of("/api/v1/schools/"+invalid+"/settings",root+"/classes/"+invalid+"/sections",
                 root+"/classes?page="+invalid, root+"/academic-years?size="+invalid)) {
@@ -535,6 +572,7 @@ class FoundationIT {
     }
 
     @Test void updatesOnceAndAppendsCorrelatedAudit() throws Exception {
+        grants.grant(SUBJECT_A, SCHOOL_A, SETTINGS_READ, SETTINGS_UPDATE);
         String url = path(SCHOOL_A)+"/settings";
         var read = request(token(),url,null,null);
         assertEquals(200,read.statusCode(),read.body());

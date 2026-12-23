@@ -39,7 +39,9 @@ class SecurityConfiguration {
             boolean validSubject;
             try { validSubject = UUID.fromString(subject).toString().equalsIgnoreCase(subject); }
             catch (IllegalArgumentException | NullPointerException e) { validSubject = false; }
-            if (validSubject && jwt.getExpiresAt() != null && jwt.getAudience() != null && jwt.getAudience().contains(audience))
+            // Reject expired credentials as 401 before the service guard, including within validator clock skew.
+            if (validSubject && jwt.getExpiresAt() != null && jwt.getExpiresAt().isAfter(java.time.Instant.now())
+                    && jwt.getAudience() != null && jwt.getAudience().contains(audience))
                 return OAuth2TokenValidatorResult.success();
             return OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"));
         };

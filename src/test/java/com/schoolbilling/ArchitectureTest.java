@@ -37,6 +37,46 @@ class ArchitectureTest {
         }
     }
 
+    @Test void businessServicesCannotBypassSchoolOperations() {
+        String raw = ROOT + "tenant.SchoolAccess";
+        String guard = ROOT + "tenant.SchoolOperations";
+        var service = classes.get(ROOT + "settings.infrastructure.DatabaseSettings");
+        for (var type : classes) {
+            for (var call : type.getMethodCallsFromSelf()) {
+                String target = call.getTargetOwner().getName();
+                if (target.equals(guard) && !type.getName().equals(guard)) {
+                    assertEquals(service, type, call::getDescription);
+                }
+                if (target.equals(raw) && !type.getName().equals(guard) && !type.getName().equals(raw)) {
+                    assertEquals(ROOT + "auth.api.IdentityController", type.getName(), call::getDescription);
+                    assertEquals("read", call.getTarget().getName());
+                }
+                if (target.equals(raw + "$Accountant") && call.getTarget().getName().equals("decide")) {
+                    assertEquals(guard, type.getName(), call::getDescription);
+                }
+            }
+        }
+        var required = new java.util.HashMap<>(java.util.Map.of(
+                "get", "SETTINGS_READ", "update", "SETTINGS_UPDATE",
+                "years", "ACADEMIC_CATALOG_READ", "classes", "ACADEMIC_CATALOG_READ",
+                "sections", "ACADEMIC_CATALOG_READ"));
+        for (var method : service.getMethods()) {
+            if (!method.getModifiers().contains(JavaModifier.PUBLIC)) continue;
+            var permission = required.remove(method.getName());
+            assertNotNull(permission, method::getFullName);
+            var grants = method.getFieldAccesses().stream()
+                    .filter(a -> a.getTargetOwner().getName().equals(ROOT + "tenant.Permission"))
+                    .map(a -> a.getTarget().getName()).toList();
+            assertEquals(java.util.List.of(permission), grants, method::getFullName);
+            var calls = method.getMethodCallsFromSelf().stream()
+                    .filter(c -> c.getTargetOwner().getName().equals(guard))
+                    .map(c -> c.getTarget().getName()).toList();
+            assertEquals(java.util.List.of(method.getName().equals("update") ? "write" : "read"),
+                    calls, method::getFullName);
+        }
+        assertTrue(required.isEmpty(), required::toString);
+    }
+
     @Test void externalDependenciesUsePublicModuleInterfaces() {
         for (var origin : classes) {
             for (var dependency : origin.getDirectDependenciesFromSelf()) {

@@ -2,7 +2,7 @@
 
 **[S3.5 integration acceptance](shared-database-acceptance.md)** is the current release assessment. Use its local, GitHub, staging and production decisions separately. Earlier acceptance documents are dated snapshots.
 
-**[S4.1 permission enforcement and allocation](permission-enforcement.md)** defines the next service checks, write coordination and rollout gates. The six authenticated operations still use membership authorization.
+**[S4.1–S4.2 permission enforcement and allocation](permission-enforcement.md)** maps five business operations to live grants. Identity bootstrap remains membership-only. PUT requires SETTINGS_UPDATE. Withhold update-only allocations pending exposure review. Write serialization, restricted allocation and production acceptance remain open.
 
 V6 changes policies and audit access. The local release includes nine V1, four V4 and one V5 business table. This package specifies a target of 104 tables with 237 named FK references, including those 14, across the existing Java 21 modular monolith. It is a dependency-ordered design for the five-school pilot and subsequent twenty-school workload tests. Each implementing migration has a separate verification gate.
 

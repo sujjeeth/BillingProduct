@@ -62,7 +62,20 @@
           "    \"V07\": 400,",
           "    \"V08\": 400,",
           "    \"V09\": 409,",
-          "    \"V10\": 200",
+          "    \"V10\": 200,",
+          "    \"P01\": 200,",
+          "    \"P02\": 403,",
+          "    \"P03\": 403,",
+          "    \"P04\": 403,",
+          "    \"P05\": 403,",
+          "    \"P06\": 403,",
+          "    \"P07\": 403,",
+          "    \"P08\": 403,",
+          "    \"P09\": 200,",
+          "    \"P10\": 403,",
+          "    \"P11\": 403,",
+          "    \"P12\": 403,",
+          "    \"P13\": 200",
           "};",
           "const id = pm.info.requestName.split(' ')[0];",
           "const env = key => pm.environment.get(key);",
@@ -94,6 +107,10 @@
           "        if (expected[id] === 401) pm.expect(pm.response.headers.get('WWW-Authenticate')).to.equal('Bearer');",
           "        pm.expect(pm.response.text()).not.to.match(/exception|stacktrace|jdbc:|password|bearer |Example School|Denied canary|eyJ[\\w-]+\\./i);",
           "        ['schoolId','secondarySchoolId','classId','secondaryClassId'].forEach(k => pm.expect(pm.response.text()).not.to.include(env(k)));",
+          "        if (id.startsWith('P')) {",
+          "            pm.expect(value.detail).to.equal('Access to this resource was denied.');",
+          "            pm.expect(pm.response.text()).not.to.match(/QA update|SETTINGS_|CATALOG_|finance\\.|Asia\\/Kolkata/);",
+          "        }",
           "        return;",
           "    }",
           "    if (id.startsWith('H')) {",
@@ -101,17 +118,17 @@
           "        return;",
           "    }",
           "    pm.expect(media).to.equal('application/json');",
-          "    if (id === 'A01') {",
+          "    if (id === 'A01' || id === 'P01') {",
           "        pm.expect(value).to.have.all.keys('schoolId','membershipId','role');",
           "        pm.expect(value).to.include({schoolId:env('schoolId'),role:'ACCOUNTANT'});",
           "        pm.expect(value.membershipId).to.match(uuid);",
-          "    } else if (id.startsWith('S') || id === 'V10') {",
+          "    } else if (id.startsWith('S') || id === 'V10' || id === 'P09' || id === 'P13') {",
           "        pm.expect(value).to.have.all.keys('displayName','version','currency','timezone');",
           "        pm.expect(value).to.include({currency:'INR',timezone:'Asia/Kolkata',",
-          "            displayName:id === 'S01' ? 'Example School A' : 'QA update'});",
+          "            displayName:id === 'S01' ? 'Example School A' : ['P09','P13'].includes(id) ? 'QA editor' : 'QA update'});",
           "        pm.expect(Number.isSafeInteger(value.version) && value.version >= 0).to.equal(true);",
-          "        if (id !== 'S01') pm.expect(value.version).to.equal(Number(env('settingsVersion')) + (id === 'S02' ? 1 : 0));",
-          "        if (id === 'S01' || id === 'S02') pm.environment.set('settingsVersion',String(value.version));",
+          "        if (id !== 'S01') pm.expect(value.version).to.equal(Number(env('settingsVersion')) + (id === 'S02' || id === 'P09' ? 1 : 0));",
+          "        if (id === 'S01' || id === 'S02' || id === 'P09') pm.environment.set('settingsVersion',String(value.version));",
           "    } else if (id === 'C04' || id === 'T05') {",
           "        pm.expect(value).to.eql([]);",
           "    } else {",
@@ -1057,6 +1074,327 @@
             ],
             "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/settings",
             "description": "Expect 200. S02 name and version unchanged."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Explicit school operation grants",
+      "item": [
+        {
+          "name": "P01 Identity without grants",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{unallocatedToken}}"
+              },
+              {
+                "key": "X-School-Id",
+                "value": "{{schoolId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/me",
+            "description": "Expect 200. Identity without grants."
+          }
+        },
+        {
+          "name": "P02 No grant for settings",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{unallocatedToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/settings",
+            "description": "Expect 403. No grant for settings."
+          }
+        },
+        {
+          "name": "P03 No grant for update",
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{unallocatedToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/settings",
+            "description": "Expect 403. No grant for update.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"displayName\":\"Denied canary\",\"version\":{{settingsVersion}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "P04 No grant for academic years",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{unallocatedToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/academic-years?page=0&size=1",
+            "description": "Expect 403. No grant for academic years."
+          }
+        },
+        {
+          "name": "P05 No grant for classes",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{unallocatedToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/classes",
+            "description": "Expect 403. No grant for classes."
+          }
+        },
+        {
+          "name": "P06 No grant for sections",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{unallocatedToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/classes/{{classId}}/sections",
+            "description": "Expect 403. No grant for sections."
+          }
+        },
+        {
+          "name": "P07 Read alone cannot update",
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{readerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/settings",
+            "description": "Expect 403. Read alone cannot update.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"displayName\":\"Denied canary\",\"version\":{{settingsVersion}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "P08 Update alone cannot read",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{editorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/settings",
+            "description": "Expect 403. Update alone cannot read."
+          }
+        },
+        {
+          "name": "P09 Update alone permits a versioned PUT",
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{editorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/settings",
+            "description": "Expect 200. Update alone permits a versioned PUT.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"displayName\":\"QA editor\",\"version\":{{settingsVersion}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "P10 Previously issued bearer after revocation",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{revokedToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/settings",
+            "description": "Expect 403. Previously issued bearer after revocation."
+          }
+        },
+        {
+          "name": "P11 Active B member cannot use A settings grant",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{readerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{secondarySchoolId}}/settings",
+            "description": "Expect 403. Active B member cannot use A settings grant."
+          }
+        },
+        {
+          "name": "P12 B catalog grant does not authorize A",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{readerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/classes",
+            "description": "Expect 403. B catalog grant does not authorize A."
+          }
+        },
+        {
+          "name": "P13 Reader sees the editor change",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json, application/problem+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{readerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/schools/{{schoolId}}/settings",
+            "description": "Expect 200. Reader sees the editor change."
           }
         }
       ]

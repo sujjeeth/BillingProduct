@@ -209,10 +209,12 @@ class AuthorizationIT {
         UUID verified=UUID.fromString(token.getSubject());
         int backend=jdbc.sql("SELECT pg_backend_pid()").query(Integer.class).single();
 
-        // Exercise the existing service and its mandatory audit append, without enabling S4.
-        var before=settings.get(verified,SCHOOL_A);
-        var after=settings.update(verified,SCHOOL_A,"Integration school",before.version(),correlation);
-        assertEquals(before.version()+1,after.version());
+        try (var principal = new VerifiedPrincipal(token)) {
+            var before=settings.get(verified,SCHOOL_A);
+            var after=settings.update(verified,SCHOOL_A,"Integration school",before.version(),correlation);
+            assertEquals(before.version()+1,after.version());
+            assertThrows(AccessDeniedException.class, () -> settings.get(verified,SCHOOL_B));
+        }
         for (UUID school : List.of(SCHOOL_A,SCHOOL_B,SCHOOL_A)) {
             boolean first=SCHOOL_A.equals(school);
             access.readAsAccountant(verified,school,actor -> {
