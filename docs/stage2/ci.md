@@ -135,6 +135,20 @@ The Dockerfile pins the official Temurin 21 JRE on Ubuntu Resolute by OCI digest
 
 On an Ubuntu or Temurin security notice, and during regular dependency review, resolve the official tag and architecture manifest, review the proposed digest and distribution, build without cache, inspect the installed packages and rescan. Reassess version floors against the new distribution before changing release families. Require the full Maven, PostgreSQL and constrained-runtime checks for each refreshed image. Sujjeeth owns the change and Dhanusri independently verifies the resulting evidence.
 
+### Embedded runtime tools
+
+The [PR #16 scan](https://github.com/sujjeeth/BillingProduct/actions/runs/50266383751) reported six HIGH findings in Go `stdlib v1.27.3`. The same records were UNKNOWN in the [earlier integration scan](https://github.com/sujjeeth/BillingProduct/actions/runs/49456867254). The PR changed only approval documentation. The scanner identified Go Vulnerability Database advisories and did not specify a separate severity source. See [97044](https://pkg.go.dev/vuln/GO-2026-7051), [97047](https://pkg.go.dev/vuln/GO-2026-7052), [97048](https://pkg.go.dev/vuln/GO-2026-7037), [97049](https://pkg.go.dev/vuln/GO-2026-7039), [97050](https://pkg.go.dev/vuln/GO-2026-7038) and [97053](https://pkg.go.dev/vuln/GO-2026-7049). All six have a fix in Go 1.27.5 on the affected release line.
+
+Ubuntu supplies `/usr/bin/pebble` outside the dpkg inventory. Updating OS packages leaves its compiled Go library in place. The application starts Java directly and uses curl for health checks. The Dockerfile removes this unused supervisor after package updates and fails if the command remains on PATH. The original upstream layer still contains the file. Check the final runtime filesystem and the full Trivy image inventory on every base refresh. If a future entrypoint needs a supervisor, review its provenance and rebuild or obtain a maintained, patched binary before changing this policy.
+
+For the pinned Linux/amd64 base, the manifest was `sha256:aefbdc418c9bc16e06e91394d74dfd3bb2084a59b9e6c0f4e2a87beff5d5cc0e` on 23 December 2026. The current official `21-jre-resolute` tag resolved to that same platform manifest. When investigating a new `gobinary` finding, inspect the affected target in local `target/image.json`. Keep raw reports private. Require a fresh scan with zero HIGH, CRITICAL or secret findings and retain the sanitized report with the exact image ID.
+
+### Embedded Tomcat
+
+On 23 December 2026 a fresh scan of the integration build also blocked `tomcat-embed-core` 11.0.27 for [CVE-2026-118028](https://tomcat.apache.org/security-11.html). Apache rates it Important. Trivy's GitHub advisory source rates it CRITICAL. Apache lists 11.0.29 as the first released fix and 11.0.30 includes further security fixes. The project overrides Spring Boot 4.2.0's `tomcat.version` once for core, EL and WebSocket. The three JARs and three POMs are pinned in the reviewed Maven inventory.
+
+At the next Boot update, remove the override when the managed version includes these fixes, refresh the reviewed inventory and verify the versions in both the SBOM and packaged JAR. Recheck Maven Central artifacts against the [Apache Tomcat release keys](https://downloads.apache.org/tomcat/tomcat-11/KEYS) and require cold verification on the PR and integration runs.
+
 ## Repository owner
 
 Require the foundation check on the default branch, enforce reviews for changes to workflows, scripts, Maven configuration, security code and migrations, restrict force pushes and require approval for external contributor workflows. Limit Actions to reviewed SHA pins, read-only tokens and isolated ephemeral runners. Enable secret scanning, push protection and dependency alerts. Keep deployment secrets in separate protected environments with reviewers, restricted refs and short-lived credentials. Run the full workflow on the authorized repository and inspect fetched history. Confirm retention, provenance verification and rollback before release.
