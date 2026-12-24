@@ -1,6 +1,8 @@
 # Module 01 · Approval Management
 
-**N-AP1 · V6 integration candidate.** The `approvalnotification` module includes the versioned approval domain, repository contracts and manual bank correction lifecycle from [caae12d](https://github.com/sujjeeth/BillingProduct/commit/caae12d63c68941ae723a8c9eb024dc5fb8ca0c1). The in-memory repository is a test fixture. PostgreSQL approval storage, live requester authorization, independent correspondent authentication and production execution are pending. The [published API](../../openapi.json) retains six authenticated operations and two public health probes. Approval routes remain proposals.
+**N-AP1 · V6 domain integrated.** [PR 15](https://github.com/sujjeeth/BillingProduct/pull/15) merged the approval domain into `backend-dhanusri`. The `approvalnotification` module includes the versioned approval domain, repository contracts and manual bank correction lifecycle from [caae12d](https://github.com/sujjeeth/BillingProduct/commit/caae12d63c68941ae723a8c9eb024dc5fb8ca0c1). The in-memory repository is a test fixture. PostgreSQL approval storage, live requester authorization, independent correspondent authentication and production execution are pending. The [published API](../../openapi.json) retains six authenticated operations and two public health probes. Approval routes remain proposals.
+
+**DB-A.1 · Schema proposed for review.** Start with the [seven table specifications](database-design.md#table-specifications), [owner decisions](database-design.md#decisions-to-record-before-db-a2) and [future database acceptance cases](database-design.md#database-acceptance-matrix). No migration number or physical implementation owner is assigned.
 
 Use [V6 compatibility](v6-compatibility.md) for shared integration and the [V2 decision record](v2-domain.md) for corrections. The Stage 1.1 state matrix describes the original proposal. For a V2 correction only a contact or proof renewal can retain the frozen change. New material facts require a new change, candidate and request. The Stage 1.2 roadmap's migration and verification counts are historical. The [shared migration registry](../../architecture/migration-registry.md) governs the database. Bank fingerprint versions are independent of Flyway versions.
 
@@ -13,7 +15,7 @@ An accountant may propose an operation within their school permissions. The veri
 | Which transitions are legal, and what happens on a race or retry? | [State transitions](state-transitions.md) |
 | What may the accountant and correspondent clients call? | [Proposed HTTP contracts](api-contracts.md) |
 | What proves identity, intent and independence? | [Security model](security-model.md) |
-| What should the shared migration deliver? | [Database design and migration request](database-design.md) |
+| How should approvals be stored and verified? | [DB-A.1 database design and persistence contract](database-design.md) |
 | What does the Java persistence port cover and what blocks PostgreSQL integration? | [Stage 1.3A contracts, dependency register and verification](persistence-contracts.md) |
 | Where are the correction examples and release scenarios? | [Canonical vectors](fingerprint-conformance.md) · [Future integration acceptance](approval-integration-acceptance.md) |
 | Who supplies each capability? | [Shared service dependencies](shared-dependencies.md) |
