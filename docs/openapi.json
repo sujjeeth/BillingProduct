@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "School Billing Foundation API",
-    "version": "1.1.0",
-    "description": "AAL2 bearer access token and active accountant membership required for all /api/v1 routes. A short or empty page ends enumeration. Settings PUT uses optimistic versioning. See docs/stage2/api.md for wire conventions."
+    "version": "1.2.0",
+    "description": "AAL2 bearer token and active accountant membership required for /api/v1. The five protected business operations also require explicit current grants in that membership. Missing or revoked grants return 403. A short or empty page ends enumeration. Settings PUT uses optimistic versioning. See docs/stage2/api.md."
   },
   "security": [
     {
@@ -57,7 +57,9 @@
           "500": {
             "$ref": "#/components/responses/Problem"
           }
-        }
+        },
+        "description": "The selected active membership is available without business grants. No permission list is returned.",
+        "x-required-permissions": []
       }
     },
     "/api/v1/schools/{school}/settings": {
@@ -103,7 +105,11 @@
           "500": {
             "$ref": "#/components/responses/Problem"
           }
-        }
+        },
+        "description": "Requires SETTINGS_READ before lookup. An authorized caller receives 404 for missing settings.",
+        "x-required-permissions": [
+          "SETTINGS_READ"
+        ]
       },
       "put": {
         "operationId": "updateSettings",
@@ -157,7 +163,11 @@
               }
             }
           }
-        }
+        },
+        "description": "Requires SETTINGS_UPDATE before version comparison. A successful update returns the full settings view. A separate GET requires SETTINGS_READ.",
+        "x-required-permissions": [
+          "SETTINGS_UPDATE"
+        ]
       }
     },
     "/api/v1/schools/{school}/academic-years": {
@@ -209,7 +219,11 @@
           "500": {
             "$ref": "#/components/responses/Problem"
           }
-        }
+        },
+        "description": "Requires ACADEMIC_CATALOG_READ in the selected school.",
+        "x-required-permissions": [
+          "ACADEMIC_CATALOG_READ"
+        ]
       }
     },
     "/api/v1/schools/{school}/classes": {
@@ -261,7 +275,11 @@
           "500": {
             "$ref": "#/components/responses/Problem"
           }
-        }
+        },
+        "description": "Requires ACADEMIC_CATALOG_READ in the selected school.",
+        "x-required-permissions": [
+          "ACADEMIC_CATALOG_READ"
+        ]
       }
     },
     "/api/v1/schools/{school}/classes/{classId}/sections": {
@@ -316,7 +334,11 @@
           "500": {
             "$ref": "#/components/responses/Problem"
           }
-        }
+        },
+        "description": "Requires ACADEMIC_CATALOG_READ. A foreign or absent parent in an authorized school returns an empty list.",
+        "x-required-permissions": [
+          "ACADEMIC_CATALOG_READ"
+        ]
       }
     },
     "/actuator/health/liveness": {

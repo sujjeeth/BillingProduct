@@ -13,6 +13,27 @@ def invocations(signature, count):
 
 
 required = {
+    "SchoolOperationsTest": set("""
+        checksExactGrantsBeforeReturningMembership
+        grantsCannotBeUsedInTheWrongTransactionMode
+        denialAndUnavailableNeverRunWork
+        missingAndUnknownMappingsFailClosed
+        unexpectedDecisionOrLookupFailureAborts
+        missingExpiredOrMismatchedPrincipalCannotEnter
+    """.split()),
+    "OperationAccessIT": set("""
+        zeroGrantsAllowOnlyIdentityEvenWithClaimedPrivileges
+        settingsRequireOnlyTheMappedGrantBeforeMutationOrConflict
+        concurrentReadRevocationTakesEffectOnlyAfterCommit
+        invalidCredentialsAndMissingMembershipNeverReachTheWrite
+        catalogChecksAllListsOnEveryRequestIncludingRevocation
+        sameJwtAndPooledBackendNeverCarryGrantsAcrossMembersOrSchools
+        suspensionIsLiveAndRetiredGrantsStayRetired
+        unauthorizedSettingsLookupDoesNotRevealAnAbsentRow
+        directAndInternalCallsRequireBoundPrincipalAndLiveGrants
+        allUnavailableOperationsDenyInTheRealCallback
+        lookupFailureAndFailedAuditRollBackAndClearTheConnection
+    """.split()),
     "auth.infrastructure.HostedAuthTest": {"rejectsHostedAuthDowngrades"},
     "shared.persistence.DeploymentTest": {"rejectsUnsafeProductionInputs", "enforcesHostedTrustAndPoolBounds"},
     "shared.persistence.MigrationContractTest": {
@@ -61,7 +82,8 @@ required = {
     """.split()),
     "MoneyTest": set("""preservesExactPaise rejectsFractionalPaise enforcesDatabasePrecision
         acceptsBothSignedPrecisionLimitsAndRejectsOneExtraPaise""".split()),
-    "ArchitectureTest": {"webAdaptersCannotManageTransactionsOrPersistence", "modulesHaveNoCycles", "externalDependenciesUsePublicModuleInterfaces", "recognizesEveryApplicationModule"},
+    "ArchitectureTest": {"webAdaptersCannotManageTransactionsOrPersistence", "modulesHaveNoCycles", "externalDependenciesUsePublicModuleInterfaces", "recognizesEveryApplicationModule",
+                         "businessServicesCannotBypassSchoolOperations"},
     "FoundationIT": set("""
         typedRequestInputsRejectSqlPunctuationWithoutEchoingValues rejectsAmbientPoolContextUntilRestored
         permissionDriftTakesReadinessDownUntilRestored

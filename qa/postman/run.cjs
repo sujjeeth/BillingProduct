@@ -12,6 +12,13 @@ for (const entry of environment.values) {
 }
 
 const expected = collection.item.flatMap(folder => folder.item.map(item => item.name));
+const mandatory = {H: 2, A: 7, S: 3, C: 4, N: 5, T: 6, V: 10, P: 13};
+const ids = new Set(expected.map(name => name.split(' ')[0]));
+for (const [prefix, total] of Object.entries(mandatory)) {
+    for (let i = 1; i <= total; i++) {
+        if (!ids.has(prefix + String(i).padStart(2, '0'))) throw Error('Incomplete API collection');
+    }
+}
 // Avoid default reporters, which may include sensitive headers or response bodies.
 newman.run({collection, environment, reporters: [], ignoreRedirects: true, timeoutRequest: 10000},
     (error, summary) => {

@@ -1,8 +1,8 @@
 # Foundation API test matrix
 
-Run the [collection](../../qa/postman/README.md) once in order on a fresh seed. NM means the line with the same ID in `target/newman-summary.log`. See [execution totals](foundation-acceptance.md). Each PASS includes the exact status, a new correlation UUID compared with the previous response and the payload checks below. A dash means no defect was observed. Health is operational and has no financial rule.
+Run the [collection](../../qa/postman/README.md) once in order on a fresh seed. NM means the line with the same ID in `target/newman-summary.log`. See [historical QA totals](foundation-acceptance.md). The S4.2 local run covers 50 requests and 150 assertions. Each PASS includes the exact status, a new correlation UUID compared with the previous response and the payload checks below. A dash means no defect was observed. Health is operational and has no financial rule.
 
-A and B expand to `/api/v1/schools/{school}` for the primary and secondary fixture. classA and classB are their respective class IDs. The header is `X-School-Id`. A accountant has signed AAL2 credentials and no access to B. v is the version read by S01, then advanced by S02. V09 uses the preceding version. The malformed token is a literal invalid bearer string.
+A and B expand to `/api/v1/schools/{school}` for the primary and secondary fixture. classA and classB are their respective class IDs. The header is `X-School-Id`. The primary accountant has signed AAL2 credentials, all three live grants in A and no access to B. v is the version read by S01, then advanced by S02. V09 uses the preceding version. The malformed token is a literal invalid bearer string.
 
 Success checks follow [OpenAPI](../openapi.json) and the [seed](../../ops/local/seed.sql). They check exact DTO keys, IDs, role, configured currency and time zone, numeric version and order, boolean flags, dates, names, array lengths and parent IDs where present. Errors must be problem JSON with the expected status, code, type, title and detail, matching correlation and instance, only safe field names if present, and no stack, JWT, tenant ID or canary. The unsupported method is a negative routing probe governed by Spring's method handling and the [error handler](../../src/main/java/com/schoolbilling/shared/web/ApiExceptionHandler.java).
 
@@ -77,6 +77,26 @@ V07 | Blank name | A accountant after S02 | `PUT A/settings {"displayName":"   "
 V08 | Negative version | A accountant after S02 | `PUT A/settings {"displayName":"Negative","version":-1}` | 400 Bad request | 400 | PASS | NM V08 | BR-16 | —
 V09 | Stale version | A accountant after S02 | `PUT A/settings {"displayName":"Stale","version":v-1}` | 409 Refresh required | 409 | PASS | NM V09 | BR-16 | —
 V10 | Confirm rejected writes did not persist | A accountant after S02 | `GET A/settings` | 200 S02 name and version unchanged | 200 | PASS | NM V10 | BR-16 | —
+
+## Explicit school operation grants
+
+P01–06 use a member without grants. P07, P11–13 use a reader in A with catalog rights only in B. P08–09 use an update-only member. P10 reuses a bearer issued before revocation. [S4.1](../architecture/permission-enforcement.md#service-boundary) requires SETTINGS_UPDATE alone for PUT. Denied writes must leave the S02 result intact until the authorized P09 edit. Update-only allocations remain on hold.
+
+| ID | Case | Request | Expected | Observed locally |
+| --- | --- | --- | --- | --- |
+| P01 | Identity without grants | `GET /api/v1/me` | 200 membership only | NM P01 PASS |
+| P02 | No grant for settings | `GET A/settings` | 403 FORBIDDEN, redacted | NM P02 PASS |
+| P03 | No grant for update | `PUT A/settings` | 403 FORBIDDEN, redacted | NM P03 PASS |
+| P04 | No grant for academic years | `GET A/academic-years?page=0&size=1` | 403 FORBIDDEN, redacted | NM P04 PASS |
+| P05 | No grant for classes | `GET A/classes` | 403 FORBIDDEN, redacted | NM P05 PASS |
+| P06 | No grant for sections | `GET A/classes/classA/sections` | 403 FORBIDDEN, redacted | NM P06 PASS |
+| P07 | Read alone cannot update | `PUT A/settings` | 403 FORBIDDEN, redacted | NM P07 PASS |
+| P08 | Update alone cannot read | `GET A/settings` | 403 FORBIDDEN, redacted | NM P08 PASS |
+| P09 | Update alone permits a versioned PUT | `PUT A/settings` | 200 full settings, version +1 | NM P09 PASS |
+| P10 | Previously issued bearer after revocation | `GET A/settings` | 403 FORBIDDEN, redacted | NM P10 PASS |
+| P11 | Active B member cannot use A settings grant | `GET B/settings` | 403 FORBIDDEN, redacted | NM P11 PASS |
+| P12 | B catalog grant does not authorize A | `GET A/classes` | 403 FORBIDDEN, redacted | NM P12 PASS |
+| P13 | Reader sees the editor change | `GET A/settings` | 200 P09 result unchanged | NM P13 PASS |
 
 ## Additional mandatory regressions
 

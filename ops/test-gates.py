@@ -26,11 +26,17 @@ with tempfile.TemporaryDirectory() as directory:
     approval = (root / "target/surefire-reports" /
                 "TEST-com.schoolbilling.approvalnotification.domain.approval.CorrectionVectorsTest.xml")
     approval_report = approval.read_bytes()
+    guard = root / "target/surefire-reports/TEST-com.schoolbilling.SchoolOperationsTest.xml"
+    operations = target.with_name("TEST-com.schoolbilling.OperationAccessIT.xml")
+    guard_report = guard.read_bytes()
+    operations_report = operations.read_bytes()
     original = target.read_bytes()
     for case in ("complete", "missing", "omitted", "skipped", "inconsistent", "failure", "error",
                  "missing migration suite", "missing identity suite", "missing authorization suite",
                  "missing security suite", "missing security case", "missing approval suite",
-                 "missing approval case", "replaced approval invocation", "missing inventory"):
+                 "missing approval case", "replaced approval invocation", "missing guard suite",
+                 "missing operation suite", "missing operation case", "skipped operation",
+                 "inconsistent operation count", "wrong guard identity", "missing inventory"):
         tree = ET.fromstring(original)
         if case == "omitted":
             tree.remove(tree.find("testcase"))
@@ -78,6 +84,27 @@ with tempfile.TemporaryDirectory() as directory:
             approval.write_bytes(ET.tostring(partial))
         else:
             approval.write_bytes(approval_report)
+        guard.write_bytes(guard_report)
+        operations.write_bytes(operations_report)
+        if case == "missing guard suite":
+            guard.unlink()
+        elif case == "missing operation suite":
+            operations.unlink()
+        elif case == "wrong guard identity":
+            partial = ET.fromstring(guard_report)
+            partial.set("name", "com.schoolbilling.ArchitectureTest")
+            guard.write_bytes(ET.tostring(partial))
+        elif case in ("missing operation case", "skipped operation", "inconsistent operation count"):
+            partial = ET.fromstring(operations_report)
+            if case == "missing operation case":
+                partial.remove(partial.find("testcase"))
+                partial.set("tests", str(len(partial.findall("testcase"))))
+            elif case == "skipped operation":
+                ET.SubElement(partial.find("testcase"), "skipped")
+                partial.set("skipped", "1")
+            else:
+                partial.set("tests", str(len(partial.findall("testcase")) + 1))
+            operations.write_bytes(ET.tostring(partial))
         result = subprocess.run([sys.executable, "-B", checker], cwd=root, capture_output=True)
         if (result.returncode == 0) != (case == "complete"):
             raise SystemExit(f"Unexpected evidence gate result for {case}")
