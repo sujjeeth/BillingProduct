@@ -4,6 +4,7 @@ import com.schoolbilling.approvalnotification.application.approval.ApprovalRepos
 import com.schoolbilling.approvalnotification.application.approval.ApprovalRepository.*;
 import com.schoolbilling.tenant.SchoolAccess.Membership;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -174,6 +175,61 @@ abstract class ApprovalRepositoryContract {
         assertEquals(1, repo.pending(SCHOOL, Optional.empty(), 100).size());
         at(EXPIRES);
         assertTrue(repo.pending(SCHOOL, Optional.empty(), 100).isEmpty());
+    }
+
+    private static ApprovalVersion slotRequest(UUID request, int index) {
+        var terms = new BankTerms.SlotAuthorization(id(3000 + index), WORKING_DATE, BankTerms.Slot.EVENING);
+        return new ApprovalVersion(SCHOOL, request, 1, MEMBERSHIP, REQUESTER_PERSON, id(2000 + index),
+                1, CONTACT, 1, DESTINATION, CREATED, EXPIRES, terms);
+    }
+
+    private static Snapshot pendingSnapshot(ApprovalVersion current) {
+        return new Snapshot(current, CREATED, Status.PENDING, Optional.empty(), Optional.empty(),
+                Optional.empty(), Optional.empty(), current.createdAt());
+    }
+
+    @Test void fullPendingPageContinuesWithoutSkippingTheHundredAndFirstRequest() {
+        // PostgreSQL compares UUID bytes unsigned. The high-bit request follows all 100 low IDs.
+        var expected = new ArrayList<Snapshot>();
+        for (int i = 0; i < 100; i++) {
+            expected.add(pendingSnapshot(slotRequest(id(1000 + 2 * i), i)));
+        }
+        expected.add(pendingSnapshot(slotRequest(new UUID(Long.MIN_VALUE, 0), 100)));
+        int key = 4000;
+        for (var row : expected.reversed()) {
+            assertEquals(SUCCESS, repo.create(ACTOR, row.version(), commandIds(key)));
+            key += 2;
+        }
+        var hidden = another(OTHER, id(1001), id(61));
+        assertEquals(SUCCESS, inSchool(OTHER).create(new Membership(OTHER, id(61), "ACCOUNTANT"), hidden, CREATE));
+
+        var first = repo.pending(SCHOOL, Optional.empty(), 100);
+        assertEquals(expected.subList(0, 100), first);
+        var second = repo.pending(SCHOOL, Optional.of(first.getLast().cursor()), 100);
+        assertEquals(List.of(expected.getLast()), second);
+        assertTrue(repo.pending(SCHOOL, Optional.of(second.getLast().cursor()), 100).isEmpty());
+    }
+
+    @Test void pendingPaginationPreservesOriginalPositionAfterSupersession() {
+        create();
+        var middle = slotRequest(id(60), 1);
+        var last = slotRequest(id(62), 2);
+        assertEquals(SUCCESS, repo.create(ACTOR, middle, commandIds(70)));
+        assertEquals(SUCCESS, repo.create(ACTOR, last, commandIds(72)));
+        var first = repo.pending(SCHOOL, Optional.empty(), 1);
+        assertEquals(List.of(pendingSnapshot(FIRST)), first);
+        var cursor = first.getFirst().cursor();
+
+        at(DECIDED);
+        var next = version(2, 5, DECIDED, CHANGED.terms());
+        assertEquals(SUCCESS, repo.supersede(ACTOR, REV, next, commandIds(40)));
+        assertEquals(List.of(pendingSnapshot(middle), pendingSnapshot(last)),
+                repo.pending(SCHOOL, Optional.of(cursor), 3));
+        assertEquals(List.of(pendingSnapshot(next), pendingSnapshot(middle), pendingSnapshot(last)),
+                repo.pending(SCHOOL, Optional.empty(), 4));
+        assertEquals(cursor, read().cursor());
+        assertEquals(FIRST, repo.version(REV).orElseThrow());
+        assertEquals(List.of(pendingSnapshot(FIRST)), first);
     }
 
     @Test void supersessionPreservesHistoryAndFencesOldChallengeAndUpdates() {
@@ -350,6 +406,46 @@ abstract class ApprovalRepositoryContract {
             var b = pool.submit(() -> { start.await(5, TimeUnit.SECONDS); return two.call(); });
             return List.of(a.get(10, TimeUnit.SECONDS), b.get(10, TimeUnit.SECONDS));
         }
+    }
+
+    @Test void concurrentCreatesWithDifferentKeysProduceOneRequestLineage() throws Exception {
+        var other = commandIds(40);
+        var results = race(() -> repo.create(ACTOR, FIRST, CREATE), () -> repo.create(ACTOR, FIRST, other));
+        assertTrue(results.containsAll(List.of(SUCCESS, CONFLICT)), results::toString);
+        boolean firstWon = results.getFirst() == SUCCESS;
+        var winner = firstWon ? CREATE : other;
+        var loser = firstWon ? other : CREATE;
+        assertEquals(pendingSnapshot(FIRST), read());
+        assertEquals(REPLAY, repo.create(ACTOR, FIRST, retry(winner)));
+        assertEquals(CONFLICT, repo.create(ACTOR, FIRST, loser));
+        assertEquals(FIRST, repo.version(REV).orElseThrow());
+        assertTrue(repo.version(new Revision(SCHOOL, REQUEST, 2)).isEmpty());
+        assertEquals(pendingSnapshot(FIRST), read());
+        assertEquals(List.of(pendingSnapshot(FIRST)), repo.pending(SCHOOL, Optional.empty(), 2));
+    }
+
+    @Test void concurrentSuccessorsFromOneRevisionAllowOnlyOneWinner() throws Exception {
+        ready();
+        var left = version(2, 5, DECIDED, CHANGED.terms());
+        var right = version(2, 5, DECIDED, observation("15000.00"));
+        var leftIds = commandIds(40);
+        var rightIds = commandIds(42);
+        var results = race(() -> repo.supersede(ACTOR, REV, left, leftIds),
+                () -> repo.supersede(ACTOR, REV, right, rightIds));
+        assertTrue(results.containsAll(List.of(SUCCESS, STALE_VERSION)), results::toString);
+        boolean leftWon = results.getFirst() == SUCCESS;
+        var winner = leftWon ? left : right;
+        var loser = leftWon ? right : left;
+        assertEquals(pendingSnapshot(winner), read());
+        assertEquals(REPLAY, repo.supersede(ACTOR, REV, winner, retry(leftWon ? leftIds : rightIds)));
+        assertEquals(STALE_VERSION, repo.supersede(ACTOR, REV, loser, leftWon ? rightIds : leftIds));
+        assertEquals(STALE_VERSION, approve());
+        assertEquals(DENIED, repo.decide(scope(winner), winner, YES, DECIDE));
+        assertEquals(FIRST, repo.version(REV).orElseThrow());
+        assertEquals(winner, repo.version(Revision.of(winner)).orElseThrow());
+        assertTrue(repo.version(new Revision(SCHOOL, REQUEST, 3)).isEmpty());
+        assertEquals(pendingSnapshot(winner), read());
+        assertEquals(List.of(pendingSnapshot(winner)), repo.pending(SCHOOL, Optional.empty(), 2));
     }
 
     @Test void independentSessionsCompetingForOppositeDecisionsHaveOneWinner() throws Exception {
